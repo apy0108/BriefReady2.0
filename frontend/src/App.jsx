@@ -10,6 +10,7 @@ import { NotFoundPage } from './pages/NotFoundPage.jsx';
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage.jsx'));
 const ClassificationPage = lazy(() => import('./pages/ClassificationPage.jsx'));
 const RequirementsPage = lazy(() => import('./pages/RequirementsPage.jsx'));
+const AmbiguitiesPage = lazy(() => import('./pages/AmbiguitiesPage.jsx'));
 const ArchitecturePage = lazy(() => import('./pages/ArchitecturePage.jsx'));
 const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 
@@ -51,6 +52,14 @@ export function App() {
               element={
                 <Suspense fallback={<RouteLoadingFallback label="Loading requirement analysis…" />}>
                   <RequirementsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="workspace/ambiguities"
+              element={
+                <Suspense fallback={<RouteLoadingFallback label="Loading ambiguity analysis…" />}>
+                  <AmbiguitiesPage />
                 </Suspense>
               }
             />

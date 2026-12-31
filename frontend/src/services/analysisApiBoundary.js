@@ -2,6 +2,7 @@ import { apiRequest } from './apiClient.js';
 
 const CLASSIFY_TIMEOUT_MS = 35000;
 const REQUIREMENTS_TIMEOUT_MS = 45000;
+const AMBIGUITIES_TIMEOUT_MS = 45000;
 
 /**
  * Calls the backend project classification endpoint (`POST /api/classify`).
@@ -52,6 +53,40 @@ export function analyzeRequirements({
             },
           }
         : {}),
+    }),
+  });
+}
+
+/**
+ * Calls the backend ambiguity & traceability analysis endpoint (`POST /api/analyze-ambiguities`).
+ */
+export function analyzeAmbiguities({
+  projectName = '',
+  projectDescription,
+  classification = null,
+  requirements,
+  signal,
+}) {
+  return apiRequest('/api/analyze-ambiguities', {
+    method: 'POST',
+    timeoutMs: AMBIGUITIES_TIMEOUT_MS,
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      projectName: projectName.trim(),
+      projectDescription: projectDescription.trim(),
+      ...(classification
+        ? {
+            classification: {
+              primaryCategory: classification.primaryCategory,
+              projectType: classification.projectType,
+              platform: classification.platform,
+            },
+          }
+        : {}),
+      requirements,
     }),
   });
 }

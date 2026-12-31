@@ -222,6 +222,72 @@ Extracts structured, evidence-grounded requirements from the original project de
 - `nonFunctional[].category` must be one of the 10 standard quality categories.
 - Empty arrays are valid when no supported items exist for a category.
 
+### `POST /api/analyze-ambiguities` (Phase 5)
+
+Analyses ambiguities, missing decisions, and incomplete requirements via Gemini, paired with deterministic backend-computed requirement traceability and summary counts.
+
+**Request body:**
+
+```json
+{
+  "projectName": "Cake Shop",
+  "projectDescription": "Original complete project description.",
+  "classification": {
+    "primaryCategory": "E-commerce",
+    "projectType": "Online Store",
+    "platform": ["Web"]
+  },
+  "requirements": {
+    "functional": [],
+    "nonFunctional": [],
+    "userRoles": [],
+    "businessObjectives": [],
+    "platformRequirements": [],
+    "dataRequirements": [],
+    "integrationRequirements": []
+  }
+}
+```
+
+**Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "ambiguityAnalysis": {
+      "ambiguities": [],
+      "missingInformation": [],
+      "incompleteRequirements": [],
+      "traceability": [],
+      "summary": {
+        "ambiguityCount": 0,
+        "missingInformationCount": 0,
+        "incompleteRequirementCount": 0,
+        "traceableRequirementCount": 0,
+        "totalRequirementCount": 0,
+        "criticalCount": 0,
+        "importantCount": 0,
+        "optionalCount": 0
+      }
+    }
+  },
+  "meta": {
+    "requestId": "550e8400-e29b-41d4-a716-446655440000",
+    "durationMs": 1650.2,
+    "model": "gemini-3.5-flash-lite",
+    "providerLatencyMs": 1644.8
+  }
+}
+```
+
+**Validation rules:**
+- `requirements` object from Phase 4 is required.
+- Finding IDs (`AMB-*`, `MISS-*`) must be unique; `incompleteRequirements[].requirementId` must be unique.
+- Every `relatedRequirementIds` entry and `requirementId` must match an ID from the supplied Phase 4 requirements.
+- `impact` must be `High`, `Medium`, or `Low`; `importance` must be `Critical`, `Important`, or `Optional`.
+- Traceability status (`Fully supported`, `Directly implied`, `Partially supported`) and summary counts are computed deterministically server-side from verbatim `sourceText` matching against `projectDescription`.
+
 ## Guidelines for Future Endpoints
 
 1. Parse JSON request bodies via `readJsonWithLimit(request, config.maxRequestBodyBytes)`.

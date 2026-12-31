@@ -4,7 +4,7 @@ BriefReady 2.0 is an AI-powered project requirement analysis and planning platfo
 
 **Target users:** freelance developers, freelance designers, small development teams, small digital agencies, and independent consultants.
 
-> **Status:** Phase 4 complete (Gemini project classification + structured requirement analysis workflow across `/workspace` → `/workspace/classification` → `/workspace/requirements`). Ambiguity detection, traceability, stack comparison, estimation, and PDF extraction are scheduled for Phase 5+.
+> **Status:** Phase 5 complete (Gemini classification, requirement analysis, ambiguity & missing-information detection, and deterministic requirement traceability across `/workspace` → `/workspace/classification` → `/workspace/requirements` → `/workspace/ambiguities`). Scope, deliverables, clarification questions, stack comparison, and PDF extraction are scheduled for Phase 6+.
 
 ## Planned Capabilities
 
@@ -91,6 +91,7 @@ Never store secrets in `VITE_*` variables because Vite embeds them in client bun
 | `/workspace` | Lazy | Project input panel (metadata, description validation, local PDF picker/dropzone) |
 | `/workspace/classification` | Lazy | Project classification report with **Analyse Project Requirements** trigger |
 | `/workspace/requirements` | Lazy | Structured requirement analysis report across 7 expandable categories |
+| `/workspace/ambiguities` | Lazy | Ambiguities, missing decisions, incomplete requirements, and deterministic traceability matrix |
 | `/architecture` | Lazy | Client-side Mermaid.js Architecture Diagram Workspace (render, edit, validate, sanitize, zoom/pan, SVG/PNG export) |
 | `/about` | Lazy | Product overview, engineering principles, and delivery phase status |
 

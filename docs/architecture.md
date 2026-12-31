@@ -97,7 +97,20 @@ Key design choices:
 - **No persistence / no stale results:** Both `sessionResult` and `requirementsResult` live purely in memory for the current SPA session, clear automatically on refresh or direct route entry, and clear prior requirements whenever a new classification is saved.
 - **Strict grounding:** Prompt and zero-`eval` validator reject invented fields, duplicate IDs, invalid priorities, and unsupported NFR categories while explicitly permitting empty arrays.
 
-## AI Integration Boundary (Phase 5+)
+## Ambiguity Detection & Deterministic Traceability (Phase 5)
+
+Reuses the shared `geminiProvider.js`, `ClassificationContext.jsx`, and `CollapsibleSection.jsx`:
+
+```text
+RequirementsPage -> analysisApiBoundary.analyzeAmbiguities() -> POST /api/analyze-ambiguities
+  -> ambiguityAnalyzer.js (ambiguityPrompt.js + geminiProvider.js + ambiguitySchema.js)
+  + traceabilityBuilder.js (deterministic verbatim source verification + counts)
+  -> AmbiguitiesPage (/workspace/ambiguities)
+```
+
+Key optimization: **Traceability and summary counts are computed deterministically on the backend** by verifying each Phase 4 `sourceText` directly inside the original `projectDescription`. This guarantees zero hallucinated quotations and reduces Gemini output tokens and latency.
+
+## AI Integration Boundary (Phase 6+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 

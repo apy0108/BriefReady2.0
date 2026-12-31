@@ -8,8 +8,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | Phase 2A | Architecture Diagram Generation (Mermaid.js) | Complete |
 | Phase 2B | Complete Frontend Development & Core UI Integration | Complete |
 | Phase 3 | Core Gemini Integration and Project Classification | Complete |
-| Phase 4 | Requirement Analysis | Complete (awaiting review) |
-| Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Planned |
+| Phase 4 | Requirement Analysis | Complete |
+| Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Complete (awaiting review) |
 | Phase 6 | Project Scope, Deliverables, and Client Questions | Planned |
 | Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Planned |
 | Phase 8 | Timeline and Effort Estimation | Planned |
@@ -57,9 +57,12 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - In-memory session state preserving original `projectDescription`, clearing cleanly on refresh or new submission.
 - Verified with unit tests and 7 genuine live Gemini test cases.
 
-### Phase 5 — Ambiguity Detection, Missing Information, and Requirement Traceability
-- Detect ambiguous statements and missing critical details.
-- Trace requirements back to original project input spans.
+### Phase 5 — Ambiguity Detection, Missing Information, and Requirement Traceability (Current)
+- Modular `ambiguitySchema.js`, `traceabilityBuilder.js`, `ambiguityPrompt.js`, `ambiguityAnalyzer.js`, and `POST /api/analyze-ambiguities` reusing the shared `geminiProvider.js`.
+- Deterministic backend-computed traceability matrix verifying verbatim Phase 4 quotations against `projectDescription`, plus deterministic summary counts.
+- Strict reference validation ensuring every `relatedRequirementIds` and `requirementId` exists in Phase 4 requirements.
+- Lazy-loaded `/workspace/ambiguities` report page with compact counts, collapsible sections, responsive traceability table, and disabled **Continue to Project Scope and Deliverables** (`Coming in Phase 6`).
+- Verified with unit tests and genuine live Gemini test cases.
 
 ### Phase 6 — Project Scope, Deliverables, and Client Questions
 - Define bounded in-scope / out-of-scope items, deliverables checklist, and targeted client clarification questions.

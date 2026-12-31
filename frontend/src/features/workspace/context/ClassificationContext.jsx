@@ -3,17 +3,18 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 const ClassificationContext = createContext(null);
 
 /**
- * Holds the latest classification and requirement analysis responses purely in memory
+ * Holds classification, requirement analysis, and ambiguity analysis results purely in memory
  * for the current SPA session (no localStorage/sessionStorage, no database).
  *
- * - Survives navigation between /workspace, /workspace/classification, and /workspace/requirements
- *   with zero extra Gemini API calls.
+ * - Survives navigation between /workspace, /workspace/classification, /workspace/requirements,
+ *   and /workspace/ambiguities with zero duplicate Gemini API calls.
  * - Clears automatically on page refresh or direct URL access.
- * - Cleared whenever a new classification starts so stale results are never shown.
+ * - Clears downstream results whenever an upstream analysis runs again.
  */
 export function ClassificationProvider({ children }) {
   const [sessionResult, setSessionResult] = useState(null);
   const [requirementsResult, setRequirementsResult] = useState(null);
+  const [ambiguityResult, setAmbiguityResult] = useState(null);
 
   const saveClassificationResult = useCallback(
     ({ classification, projectName, projectDescription }) => {
@@ -23,8 +24,8 @@ export function ClassificationProvider({ children }) {
         projectDescription: typeof projectDescription === 'string' ? projectDescription.trim() : '',
         createdAt: new Date().toISOString(),
       });
-      // Always clear prior requirements when a new classification is saved.
       setRequirementsResult(null);
+      setAmbiguityResult(null);
     },
     []
   );
@@ -32,6 +33,7 @@ export function ClassificationProvider({ children }) {
   const clearClassificationResult = useCallback(() => {
     setSessionResult(null);
     setRequirementsResult(null);
+    setAmbiguityResult(null);
   }, []);
 
   const saveRequirementsResult = useCallback(({ projectOverview, requirements }) => {
@@ -40,28 +42,48 @@ export function ClassificationProvider({ children }) {
       requirements,
       createdAt: new Date().toISOString(),
     });
+    setAmbiguityResult(null);
   }, []);
 
   const clearRequirementsResult = useCallback(() => {
     setRequirementsResult(null);
+    setAmbiguityResult(null);
+  }, []);
+
+  const saveAmbiguityResult = useCallback(({ ambiguityAnalysis, projectName }) => {
+    setAmbiguityResult({
+      ambiguityAnalysis,
+      projectName: typeof projectName === 'string' ? projectName.trim() : '',
+      createdAt: new Date().toISOString(),
+    });
+  }, []);
+
+  const clearAmbiguityResult = useCallback(() => {
+    setAmbiguityResult(null);
   }, []);
 
   const value = useMemo(
     () => ({
       sessionResult,
       requirementsResult,
+      ambiguityResult,
       saveClassificationResult,
       clearClassificationResult,
       saveRequirementsResult,
       clearRequirementsResult,
+      saveAmbiguityResult,
+      clearAmbiguityResult,
     }),
     [
       sessionResult,
       requirementsResult,
+      ambiguityResult,
       saveClassificationResult,
       clearClassificationResult,
       saveRequirementsResult,
       clearRequirementsResult,
+      saveAmbiguityResult,
+      clearAmbiguityResult,
     ]
   );
 
