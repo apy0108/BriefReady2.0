@@ -1,6 +1,7 @@
 import { apiRequest } from './apiClient.js';
 
 const CLASSIFY_TIMEOUT_MS = 35000;
+const REQUIREMENTS_TIMEOUT_MS = 45000;
 
 /**
  * Calls the backend project classification endpoint (`POST /api/classify`).
@@ -17,6 +18,40 @@ export function classifyProject({ projectName = '', projectDescription, signal }
     body: JSON.stringify({
       projectName: projectName.trim(),
       projectDescription: projectDescription.trim(),
+    }),
+  });
+}
+
+/**
+ * Calls the backend requirement analysis endpoint (`POST /api/analyze-requirements`).
+ * Always sends the original complete projectDescription alongside classification context.
+ */
+export function analyzeRequirements({
+  projectName = '',
+  projectDescription,
+  classification = null,
+  signal,
+}) {
+  return apiRequest('/api/analyze-requirements', {
+    method: 'POST',
+    timeoutMs: REQUIREMENTS_TIMEOUT_MS,
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      projectName: projectName.trim(),
+      projectDescription: projectDescription.trim(),
+      ...(classification
+        ? {
+            classification: {
+              primaryCategory: classification.primaryCategory,
+              projectType: classification.projectType,
+              summary: classification.summary,
+              platform: classification.platform,
+            },
+          }
+        : {}),
     }),
   });
 }
@@ -43,7 +78,7 @@ export function formatAnalysisError(error) {
   const code = error?.code || 'INTERNAL_ERROR';
   return {
     code,
-    message: ERROR_GUIDANCE[code] || error?.message || 'Unable to classify this project right now.',
+    message: ERROR_GUIDANCE[code] || error?.message || 'Unable to complete AI analysis right now.',
     requestId: error?.requestId || null,
   };
 }

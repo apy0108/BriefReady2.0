@@ -171,6 +171,7 @@ export function useProjectWorkspace() {
       saveClassificationResult({
         classification: result,
         projectName,
+        projectDescription: description,
       });
 
       setAnalysisStatus('idle');

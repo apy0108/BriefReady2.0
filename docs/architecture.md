@@ -81,7 +81,23 @@ Modules:
 - **Local development:** copy `backend/.dev.vars.example` to `backend/.dev.vars` and set `GEMINI_API_KEY` (ignored by Git).
 - **Production:** run `npx wrangler secret put GEMINI_API_KEY` inside `backend/` — never place keys in `wrangler.jsonc` or frontend `VITE_*` variables.
 
-## AI Integration Boundary (Phase 4+)
+## Requirement Analysis Architecture (Phase 4)
+
+Reuses the shared `geminiProvider.js` and existing Worker middleware without duplicating Gemini integration logic:
+
+```text
+ClassificationPage -> analysisApiBoundary.analyzeRequirements() -> POST /api/analyze-requirements
+  -> requirementsAnalyzer.js (requirementsPrompt.js + geminiProvider.js)
+  -> requirementsSchema.js -> Standard JSON Envelope -> RequirementsPage (/workspace/requirements)
+```
+
+Key design choices:
+
+- **Original description preserved:** `ClassificationContext.jsx` keeps the original `projectDescription` in memory alongside `classification` so requirement extraction always analyses the complete client input rather than only the short classification summary.
+- **No persistence / no stale results:** Both `sessionResult` and `requirementsResult` live purely in memory for the current SPA session, clear automatically on refresh or direct route entry, and clear prior requirements whenever a new classification is saved.
+- **Strict grounding:** Prompt and zero-`eval` validator reject invented fields, duplicate IDs, invalid priorities, and unsupported NFR categories while explicitly permitting empty arrays.
+
+## AI Integration Boundary (Phase 5+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 

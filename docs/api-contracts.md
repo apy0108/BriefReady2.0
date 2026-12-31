@@ -156,6 +156,72 @@ Validation limits:
 - `confidence` is validated to be a finite number in `[0, 1]`.
 - Raw project descriptions and API keys are never logged.
 
+### `POST /api/analyze-requirements` (Phase 4)
+
+Extracts structured, evidence-grounded requirements from the original project description (with optional classification context).
+
+**Request body:**
+
+```json
+{
+  "projectName": "Cake Shop",
+  "projectDescription": "Create a modern e-commerce website for my homemade cake shop with a user-friendly design. Customers should be able to browse cakes and place orders online.",
+  "classification": {
+    "primaryCategory": "E-commerce",
+    "projectType": "Online Store",
+    "platform": ["Web"]
+  }
+}
+```
+
+**Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "projectOverview": {
+      "projectName": "Cake Shop",
+      "projectCategory": "E-commerce",
+      "projectType": "Online Store",
+      "summary": "An online store for a homemade cake shop."
+    },
+    "requirements": {
+      "functional": [
+        {
+          "id": "FR-001",
+          "title": "Browse Cakes",
+          "description": "Customers can browse available cakes online.",
+          "priority": "High",
+          "evidenceLevel": "explicit",
+          "sourceText": "Customers should be able to browse cakes"
+        }
+      ],
+      "nonFunctional": [],
+      "userRoles": [],
+      "businessObjectives": [],
+      "platformRequirements": [],
+      "dataRequirements": [],
+      "integrationRequirements": []
+    }
+  },
+  "meta": {
+    "requestId": "550e8400-e29b-41d4-a716-446655440000",
+    "durationMs": 1420.3,
+    "model": "gemini-3.5-flash-lite",
+    "providerLatencyMs": 1416.8
+  }
+}
+```
+
+**Validation rules:**
+- `projectName` (optional, max `100` chars) and `projectDescription` (required, `10`–`12000` chars).
+- IDs must be unique across all 7 arrays.
+- `priority` must be one of `High`, `Medium`, `Low`, `Not specified`.
+- `evidenceLevel` must be `explicit` or `directly_implied`.
+- `nonFunctional[].category` must be one of the 10 standard quality categories.
+- Empty arrays are valid when no supported items exist for a category.
+
 ## Guidelines for Future Endpoints
 
 1. Parse JSON request bodies via `readJsonWithLimit(request, config.maxRequestBodyBytes)`.

@@ -1,6 +1,11 @@
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
+import { ErrorState } from '../../../components/ui/ErrorState.jsx';
+import { LoadingState } from '../../../components/ui/LoadingState.jsx';
+import { analyzeRequirements, formatAnalysisError } from '../../../services/analysisApiBoundary.js';
+import { useClassificationSession } from '../context/ClassificationContext.jsx';
 
 function getConfidenceTone(confidence) {
   if (confidence >= 0.75) return 'active';
@@ -8,7 +13,88 @@ function getConfidenceTone(confidence) {
   return 'error';
 }
 
-export function ClassificationResult({ classification, projectName }) {
+export function ClassificationResult({ classification, projectName, projectDescription }) {
+  const navigate = useNavigate();
+  const { requirementsResult, saveRequirementsResult, clearRequirementsResult } =
+    useClassificationSession();
+
+  const [status, setStatus] = useState('idle'); // idle | loading | error
+  const [error, setError] = useState(null);
+  const activeControllerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (activeControllerRef.current) {
+        activeControllerRef.current.abort();
+      }
+    };
+  }, []);
+
+  const handleAnalyseRequirements = useCallback(async () => {
+    if (status === 'loading') return;
+
+    if (!projectDescription || !projectDescription.trim()) {
+      setError({
+        code: 'MISSING_DESCRIPTION',
+        message:
+          'Original project description is unavailable. Return to Project Input and run again.',
+      });
+      setStatus('error');
+      return;
+    }
+
+    if (activeControllerRef.current) {
+      activeControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+
+    clearRequirementsResult();
+    setStatus('loading');
+    setError(null);
+
+    try {
+      const response = await analyzeRequirements({
+        projectName,
+        projectDescription,
+        classification,
+        signal: controller.signal,
+      });
+
+      if (activeControllerRef.current !== controller) return;
+
+      if (!response.data?.projectOverview || !response.data?.requirements) {
+        throw { code: 'AI_INVALID_RESPONSE' };
+      }
+
+      saveRequirementsResult({
+        projectOverview: response.data.projectOverview,
+        requirements: response.data.requirements,
+      });
+
+      setStatus('idle');
+      setError(null);
+      navigate('/workspace/requirements');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      if (activeControllerRef.current !== controller) return;
+      setError(formatAnalysisError(err));
+      setStatus('error');
+    } finally {
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null;
+      }
+    }
+  }, [
+    classification,
+    clearRequirementsResult,
+    navigate,
+    projectDescription,
+    projectName,
+    saveRequirementsResult,
+    status,
+  ]);
+
   if (!classification) return null;
 
   const pct = Math.round(classification.confidence * 100);
@@ -18,6 +104,7 @@ export function ClassificationResult({ classification, projectName }) {
   const uncertainties = Array.isArray(classification.uncertainties)
     ? classification.uncertainties
     : [];
+  const isAnalysing = status === 'loading';
 
   return (
     <article className="mx-auto max-w-3xl space-y-8">
@@ -160,19 +247,46 @@ export function ClassificationResult({ classification, projectName }) {
         </section>
       )}
 
-      {/* Future Workflow Footer */}
-      <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          to="/workspace"
-          className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
-        >
-          Back to Project Input
-        </Link>
+      {status === 'error' && error && (
+        <ErrorState
+          code={error.code}
+          message={error.message}
+          actionLabel="Retry"
+          onAction={handleAnalyseRequirements}
+        />
+      )}
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Badge tone="planned">Coming in Phase 4</Badge>
-          <Button type="button" variant="primary" disabled aria-disabled="true">
-            Continue to Requirement Analysis
+      {/* Next Step Footer */}
+      <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          {isAnalysing ? (
+            <LoadingState label="Analysing requirements…" />
+          ) : (
+            <Link
+              to="/workspace"
+              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+            >
+              Back to Project Input
+            </Link>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {requirementsResult && !isAnalysing && (
+            <Link
+              to="/workspace/requirements"
+              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              View Previous Report
+            </Link>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleAnalyseRequirements}
+            disabled={isAnalysing}
+          >
+            {isAnalysing ? 'Analysing…' : 'Analyse Project Requirements'}
           </Button>
         </div>
       </footer>

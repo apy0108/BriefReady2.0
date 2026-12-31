@@ -1,4 +1,5 @@
 import { AppError, ErrorCodes } from '../utils/errors.js';
+import { handleAnalyzeRequirements } from './analyzeRequirements.js';
 import { handleClassify } from './classify.js';
 import { handleHealthCheck } from './health.js';
 
@@ -17,6 +18,12 @@ const ROUTES = new Map([
     '/api/classify',
     {
       POST: handleClassify,
+    },
+  ],
+  [
+    '/api/analyze-requirements',
+    {
+      POST: handleAnalyzeRequirements,
     },
   ],
 ]);

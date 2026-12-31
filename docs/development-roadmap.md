@@ -7,8 +7,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | Phase 1 | Project Foundation, Architecture, and Development Environment | Complete |
 | Phase 2A | Architecture Diagram Generation (Mermaid.js) | Complete |
 | Phase 2B | Complete Frontend Development & Core UI Integration | Complete |
-| Phase 3 | Core Gemini Integration and Project Classification | Complete (live API verification pending local key) |
-| Phase 4 | Requirement Analysis | Planned |
+| Phase 3 | Core Gemini Integration and Project Classification | Complete |
+| Phase 4 | Requirement Analysis | Complete (awaiting review) |
 | Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Planned |
 | Phase 6 | Project Scope, Deliverables, and Client Questions | Planned |
 | Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Planned |
@@ -50,8 +50,12 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - Vite dev proxy updated to return structured `503 BACKEND_UNREACHABLE` instead of empty `500` when the local Worker is stopped.
 - Full non-AI unit tests covering validation, provider retries, auth sanitization, malformed JSON, and route behavior. Live Gemini API test cases documented and ready once `GEMINI_API_KEY` is provided in `backend/.dev.vars`.
 
-### Phase 4 — Requirement Analysis
-- Extract confirmed and unclear requirements grounded strictly in user-provided input.
+### Phase 4 — Requirement Analysis (Current)
+- Modular `requirementsSchema.js`, `requirementsPrompt.js`, `requirementsAnalyzer.js`, and `POST /api/analyze-requirements` reusing the shared `geminiProvider.js`.
+- Extracts 7 categories (Functional, Non-Functional, User Roles, Business Objectives, Platform, Data, Integration) with unique IDs, priorities (`High`/`Medium`/`Low`/`Not specified`), evidence levels (`explicit`/`directly_implied`), and verbatim `sourceText`.
+- Dedicated lazy-loaded `/workspace/requirements` report page reusing `CollapsibleSection`, with clean empty states and disabled **Continue to Ambiguity Analysis** (`Coming in Phase 5`).
+- In-memory session state preserving original `projectDescription`, clearing cleanly on refresh or new submission.
+- Verified with unit tests and 7 genuine live Gemini test cases.
 
 ### Phase 5 — Ambiguity Detection, Missing Information, and Requirement Traceability
 - Detect ambiguous statements and missing critical details.

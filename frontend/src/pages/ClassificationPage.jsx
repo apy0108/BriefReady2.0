@@ -29,6 +29,7 @@ export function ClassificationPage() {
     <ClassificationResult
       classification={sessionResult.classification}
       projectName={sessionResult.projectName}
+      projectDescription={sessionResult.projectDescription}
     />
   );
 }
