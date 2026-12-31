@@ -4,7 +4,7 @@ BriefReady 2.0 is an AI-powered project requirement analysis and planning platfo
 
 **Target users:** freelance developers, freelance designers, small development teams, small digital agencies, and independent consultants.
 
-> **Status:** Phase 1 complete (foundation, architecture, and development environment only). AI analysis endpoints, diagram generation, and PDF processing are scheduled for subsequent phases.
+> **Status:** Phase 2 complete (foundation + client-side Mermaid.js architecture diagram workspace). AI analysis endpoints (Gemini), PDF processing, and orchestration are scheduled for Phase 3+.
 
 ## Planned Capabilities
 
@@ -28,10 +28,10 @@ When complete, BriefReady 2.0 will analyse a project description or PDF document
 | --- | --- |
 | Frontend | React 19, JavaScript, Vite 6, Tailwind CSS 4, React Router 7 |
 | Backend | Cloudflare Workers, JavaScript (zero runtime dependencies) |
-| Local Tooling | Wrangler 4, ESLint 9 (flat config), Prettier 3 |
+| Diagrams (Phase 2) | Mermaid.js 13 (lazy-loaded, client-side, strict sanitization) |
+| Local Tooling | Wrangler 4, ESLint 9 (flat config), Prettier 3, Node test runner |
 | Future AI (Phase 3+) | Google Gemini API (model configurable via `GEMINI_MODEL`) |
 | Future Validation (Phase 3+) | JSON Schema + Ajv (standalone pre-compiled validators for Workers) |
-| Future Diagrams (Phase 2) | Mermaid.js |
 | Future PDF Input (Phase 11) | PDF.js or compatible JS extractor |
 | Deployment | Cloudflare Pages (frontend) + Cloudflare Workers (backend) |
 
@@ -101,6 +101,9 @@ npm run build:frontend
 # Preview built frontend
 npm run preview:frontend
 
+# Unit tests (Node built-in test runner)
+npm run test:unit
+
 # Lint and format checks
 npm run lint
 npm run format:check
@@ -154,5 +157,6 @@ briefready2.0/
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Architecture Diagrams](docs/architecture-diagrams.md)
 - [API Contracts](docs/api-contracts.md)
 - [Development Roadmap](docs/development-roadmap.md)

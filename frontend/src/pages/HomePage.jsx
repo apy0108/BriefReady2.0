@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { useBackendHealth } from '../hooks/useBackendHealth.js';
 
@@ -9,7 +10,12 @@ const STATUS_LABEL = {
 };
 
 const UPCOMING_MILESTONES = [
-  { phase: 'Phase 2', title: 'Architecture diagram generation (Mermaid.js)' },
+  {
+    phase: 'Phase 2',
+    title: 'Architecture diagram generation (Mermaid.js)',
+    to: '/architecture',
+    statusLabel: 'Active',
+  },
   { phase: 'Phase 3', title: 'Gemini API integration and project classification' },
   { phase: 'Phase 4–6', title: 'Requirements, ambiguity detection, scope, and questions' },
   { phase: 'Phase 7', title: 'Standard and advanced technology stack comparison' },
@@ -123,18 +129,28 @@ export function HomePage() {
           Planned Delivery Sequence
         </h2>
         <p className="mt-1 text-xs text-slate-500">
-          Listed for architectural context only. None of these modules are implemented in Phase 1.
+          Phase 2 adds the client-side Mermaid architecture workspace. Phases 3–14 remain planned.
         </p>
         <ul className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
           {UPCOMING_MILESTONES.map((item) => (
             <li
               key={item.phase}
-              className="flex flex-col gap-0.5 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-4"
+              className="flex flex-col gap-0.5 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4"
             >
-              <span className="w-28 shrink-0 font-mono text-xs font-medium text-slate-500">
-                {item.phase}
-              </span>
-              <span className="text-slate-700">{item.title}</span>
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-4">
+                <span className="w-28 shrink-0 font-mono text-xs font-medium text-slate-500">
+                  {item.phase}
+                </span>
+                <span className="text-slate-700">{item.title}</span>
+              </div>
+              {item.to && (
+                <Link
+                  to={item.to}
+                  className="text-xs font-medium text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-900"
+                >
+                  Open workspace
+                </Link>
+              )}
             </li>
           ))}
         </ul>

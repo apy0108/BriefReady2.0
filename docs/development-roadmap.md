@@ -4,8 +4,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 
 | Phase | Title | Status |
 | --- | --- | --- |
-| Phase 1 | Project Foundation, Architecture, and Development Environment | Complete (awaiting review) |
-| Phase 2 | Architecture Diagram Generation (Mermaid.js) | Planned |
+| Phase 1 | Project Foundation, Architecture, and Development Environment | Complete |
+| Phase 2 | Architecture Diagram Generation (Mermaid.js) | Complete (awaiting review) |
 | Phase 3 | Core Gemini Integration and Project Classification | Planned |
 | Phase 4 | Requirement Analysis | Planned |
 | Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Planned |
@@ -21,15 +21,18 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 
 ## Phase Details
 
-### Phase 1 — Foundation (Current)
+### Phase 1 — Foundation
 - Workspace inspection, repository structure, `.gitignore`, ESLint, Prettier, `.editorconfig`.
 - React + Vite + Tailwind CSS + React Router frontend shell with live `/api/health` check.
 - Cloudflare Workers backend with `wrangler.jsonc`, routing, CORS, request IDs, structured JSON logging, centralised error handling, payload limits, and `GET /api/health`.
 - Architecture, API contract, and roadmap documentation.
 
-### Phase 2 — Architecture Diagram Generation
-- Mermaid.js rendering component (lazy-loaded to protect initial bundle size).
-- Diagram validation and graceful error handling for malformed Mermaid syntax.
+### Phase 2 — Architecture Diagram Generation (Current)
+- Lazy-loaded `/architecture` workspace and Mermaid.js rendering service (`securityLevel: 'strict'`, `htmlLabels: false`).
+- Support for 5 diagram types (System, Component, Database ER, Data Flow, Deployment) with 5 explicit renderer test fixtures.
+- Lightweight editable Mermaid editor with debounce, cancellation, reset, and LRU render cache.
+- Pre-render validation, DOMParser SVG sanitization, React error boundary, zoom/pan preview, and SVG/PNG/source export.
+- Unit tests (`npm run test:unit`) and [architecture-diagrams.md](architecture-diagrams.md).
 
 ### Phase 3 — Core Gemini Integration and Project Classification
 - Real Google Gemini API client using `GEMINI_API_KEY` and configurable `GEMINI_MODEL`.

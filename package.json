@@ -13,6 +13,7 @@
     "build:frontend": "npm --prefix frontend run build",
     "preview:frontend": "npm --prefix frontend run preview",
     "check:backend": "npm --prefix backend run check",
+    "test:unit": "node --test frontend/src/features/architecture/__tests__/*.test.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

@@ -50,7 +50,7 @@ export default [
     },
   },
   {
-    files: ['eslint.config.js'],
+    files: ['eslint.config.js', '**/__tests__/*.test.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

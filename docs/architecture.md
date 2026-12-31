@@ -91,6 +91,16 @@ flowchart TD
   Plan --> Report["Structured Editable Report (Phase 13)"]
 ```
 
+## Architecture Diagram Module (Phase 2)
+
+Client-side diagram rendering lives under `frontend/src/features/architecture/` and is mounted on a lazy-loaded `/architecture` route (`React.lazy` + `Suspense`). See [architecture-diagrams.md](architecture-diagrams.md) for full details on:
+
+- Dynamic lazy loading and singleton initialization of Mermaid.js (`securityLevel: 'strict'`, `htmlLabels: false`).
+- Input validation, complexity bounds, and DOMParser-based SVG sanitization.
+- LRU render caching, debounced/cancellable rendering, and safe DOM mounting without `dangerouslySetInnerHTML`.
+- Client-side SVG, PNG, and source export with zero backend rendering traffic.
+- Future Gemini integration contract (structured architecture data → validated Mermaid definition → client renderer).
+
 ## Performance & Latency Considerations
 
 - **Small bundles:** Only `react`, `react-dom`, `react-router-dom` in frontend runtime deps; zero backend runtime deps in Phase 1. Heavy libraries (`mermaid`, `pdfjs-dist`) will be added only in their respective phases and lazy-loaded via dynamic `import()`.
