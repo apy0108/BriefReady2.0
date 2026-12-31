@@ -9,6 +9,8 @@ import {
   ANALYSIS_SECTIONS,
   areDependenciesReady,
   deriveSectionStatus,
+  FUTURE_ANALYSIS_SECTIONS,
+  getNextSection,
   getSectionByRoute,
   STAGE_LABELS,
   WORKFLOW_STAGES,
@@ -23,9 +25,9 @@ import { TechnologyReport } from './TechnologyReport.jsx';
 
 /**
  * Single continuous analysis workspace:
- *   1. Project Classification (top summary, unchanged content)
- *   2. Sticky data-driven horizontal AnalysisNavigation bar
- *   3. Selected section's content below the navigation (zero API calls when switching)
+ *   1. Sticky data-driven horizontal AnalysisNavigation bar (Classification first)
+ *   2. Compact workflow status bar (only when active or paused on error)
+ *   3. Selected section's content with Next Step navigation below
  */
 export function UnifiedAnalysisWorkspace() {
   const location = useLocation();
@@ -82,7 +84,6 @@ export function UnifiedAnalysisWorkspace() {
   );
 
   const classificationStatus = stageStates.classification?.status || 'idle';
-  const classificationError = stageStates.classification?.error || null;
   const hasAnySession = Boolean(
     sessionResult?.classification ||
     sessionResult?.projectDescription ||
@@ -113,9 +114,28 @@ export function UnifiedAnalysisWorkspace() {
   const activeStageState = stageStates[activeStageKey] || { status: 'idle', error: null };
   const activeStatus = getSectionStatus(activeSection);
   const depsReady = areDependenciesReady(activeStageKey, completedMap);
+  const nextSection = getNextSection(activeSection.id);
+  const upcomingSection = !nextSection ? FUTURE_ANALYSIS_SECTIONS[0] || null : null;
   const activeStepIndex = workflowState.activeStage
     ? WORKFLOW_STAGES.indexOf(workflowState.activeStage) + 1
     : null;
+
+  const renderNextStepFooter = () => (
+    <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200 pt-5">
+      {nextSection ? (
+        <Button type="button" variant="primary" onClick={() => handleSelectSection(nextSection)}>
+          Next: {nextSection.label}
+        </Button>
+      ) : upcomingSection ? (
+        <>
+          <Badge tone="planned">Coming in Phase {upcomingSection.phase}</Badge>
+          <Button type="button" variant="primary" disabled aria-disabled="true">
+            Next: {upcomingSection.label}
+          </Button>
+        </>
+      ) : null}
+    </div>
+  );
 
   const renderSelectedContent = () => {
     const isStale = activeStatus === 'stale';
@@ -204,9 +224,11 @@ export function UnifiedAnalysisWorkspace() {
     const sectionActionBar = (
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
         <div className="flex items-center gap-2">
-          <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            {activeSection.label}
-          </h2>
+          {activeSection.viewMode !== 'classification' && (
+            <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              {activeSection.label}
+            </h2>
+          )}
           {isStale && <Badge tone="warn">Outdated</Badge>}
         </div>
         <Button
@@ -221,7 +243,16 @@ export function UnifiedAnalysisWorkspace() {
     );
 
     let reportNode = null;
-    if (activeSection.viewMode === 'requirements') {
+    if (activeSection.viewMode === 'classification') {
+      reportNode = (
+        <ClassificationResult
+          classification={sessionResult.classification}
+          projectName={sessionResult.projectName}
+          projectDescription={sessionResult.projectDescription}
+          embedded
+        />
+      );
+    } else if (activeSection.viewMode === 'requirements') {
       reportNode = (
         <RequirementsReport
           projectOverview={requirementsResult.projectOverview}
@@ -270,36 +301,14 @@ export function UnifiedAnalysisWorkspace() {
         {staleBanner}
         {sectionActionBar}
         {reportNode}
+        {renderNextStepFooter()}
       </div>
     );
   };
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      {/* 1. Project Classification — kept intact at top */}
-      <section aria-label="Project classification">
-        {sessionResult?.classification ? (
-          <ClassificationResult
-            classification={sessionResult.classification}
-            projectName={sessionResult.projectName}
-            projectDescription={sessionResult.projectDescription}
-            embedded
-          />
-        ) : classificationStatus === 'failed' && classificationError ? (
-          <ErrorState
-            code={classificationError.code}
-            message={classificationError.message}
-            actionLabel="Retry Classification"
-            onAction={() => retryStage('classification', { continueSequence: true })}
-          />
-        ) : (
-          <div className="rounded-lg border border-slate-200 bg-white p-6">
-            <LoadingState label="Classifying project…" />
-          </div>
-        )}
-      </section>
-
-      {/* 2. Sticky data-driven horizontal Analysis Navigation */}
+      {/* 1. Sticky data-driven horizontal Analysis Navigation (Classification first) */}
       <AnalysisNavigation
         sections={ANALYSIS_SECTIONS}
         activeSectionId={activeSection.id}
@@ -354,7 +363,7 @@ export function UnifiedAnalysisWorkspace() {
         </div>
       )}
 
-      {/* 3. Selected section content */}
+      {/* 2. Selected section content */}
       <section aria-label={activeSection.label} className="min-h-[260px] pt-1">
         {renderSelectedContent()}
       </section>

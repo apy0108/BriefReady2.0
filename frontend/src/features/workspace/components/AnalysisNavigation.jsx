@@ -67,7 +67,7 @@ export function AnalysisNavigation({ sections = [], activeSectionId, getStatus, 
                     onSelect(section);
                   }
                 }}
-                className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-3 text-xs whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-inset sm:text-[13px] ${
+                className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-3 text-xs whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-inset sm:px-3 ${
                   isActive
                     ? 'border-slate-900 font-medium text-slate-900'
                     : isDisabled

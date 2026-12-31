@@ -29,6 +29,17 @@ export const STAGE_DEPENDENCIES = Object.freeze({
 
 export const ANALYSIS_SECTIONS = Object.freeze([
   {
+    id: 'classification',
+    label: 'Project Classification',
+    shortLabel: 'Classification',
+    route: '/workspace/classification',
+    phase: 3,
+    stageKey: 'classification',
+    dependsOn: [],
+    implemented: true,
+    viewMode: 'classification',
+  },
+  {
     id: 'requirements',
     label: 'Project Requirements',
     shortLabel: 'Requirements',
@@ -144,6 +155,14 @@ export function getSectionById(sectionId) {
 export function getSectionByRoute(pathname) {
   const normalized = String(pathname || '').replace(/\/+$/, '');
   return ANALYSIS_SECTIONS.find((section) => section.route === normalized) || null;
+}
+
+export function getNextSection(sectionId) {
+  const idx = ANALYSIS_SECTIONS.findIndex((section) => section.id === sectionId);
+  if (idx === -1 || idx + 1 >= ANALYSIS_SECTIONS.length) {
+    return null;
+  }
+  return ANALYSIS_SECTIONS[idx + 1];
 }
 
 /**

@@ -6,15 +6,16 @@ import {
   deriveSectionStatus,
   FUTURE_ANALYSIS_SECTIONS,
   getDownstreamStages,
+  getNextSection,
   getSectionByRoute,
   WORKFLOW_STAGES,
 } from '../constants/analysisSections.js';
 
 describe('analysisSections registry', () => {
-  it('registers all 5 active sections and keeps future sections unimplemented', () => {
+  it('registers all 6 active sections in order and keeps future sections unimplemented', () => {
     assert.deepEqual(
       ANALYSIS_SECTIONS.map((s) => s.id),
-      ['requirements', 'ambiguities', 'scope', 'questions', 'technology']
+      ['classification', 'requirements', 'ambiguities', 'scope', 'questions', 'technology']
     );
     assert.equal(
       ANALYSIS_SECTIONS.every((s) => s.implemented === true),
@@ -30,11 +31,22 @@ describe('analysisSections registry', () => {
     );
   });
 
-  it('resolves routes accurately including trailing slashes', () => {
+  it('resolves routes accurately including classification and trailing slashes', () => {
+    assert.equal(getSectionByRoute('/workspace/classification')?.id, 'classification');
     assert.equal(getSectionByRoute('/workspace/scope')?.id, 'scope');
     assert.equal(getSectionByRoute('/workspace/questions/')?.id, 'questions');
     assert.equal(getSectionByRoute('/workspace/questions')?.stageKey, 'scope');
     assert.equal(getSectionByRoute('/workspace/unknown'), null);
+  });
+
+  it('resolves sequential next sections for Next Step buttons', () => {
+    assert.equal(getNextSection('classification')?.id, 'requirements');
+    assert.equal(getNextSection('requirements')?.id, 'ambiguities');
+    assert.equal(getNextSection('ambiguities')?.id, 'scope');
+    assert.equal(getNextSection('scope')?.id, 'questions');
+    assert.equal(getNextSection('questions')?.id, 'technology');
+    assert.equal(getNextSection('technology'), null);
+    assert.equal(getNextSection('nonexistent'), null);
   });
 
   it('computes transitive downstream stages in sequential order', () => {
@@ -52,7 +64,7 @@ describe('analysisSections registry', () => {
   });
 
   it('derives section statuses and checks dependency readiness', () => {
-    const reqSection = ANALYSIS_SECTIONS[0];
+    const reqSection = ANALYSIS_SECTIONS.find((s) => s.id === 'requirements');
     const futureSection = FUTURE_ANALYSIS_SECTIONS[0];
 
     assert.equal(deriveSectionStatus(futureSection, {}, false), 'not_implemented');

@@ -140,7 +140,7 @@ export function useProjectWorkspace() {
       resetPrevious: true,
     });
 
-    navigate('/workspace/requirements');
+    navigate('/workspace/classification');
   }, [
     analysisStatus,
     description,
