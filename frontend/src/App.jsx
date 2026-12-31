@@ -8,11 +8,7 @@ import { NotFoundPage } from './pages/NotFoundPage.jsx';
 
 // Lazy-load secondary routes so Mermaid.js and workspace code stay out of the initial bundle.
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage.jsx'));
-const ClassificationPage = lazy(() => import('./pages/ClassificationPage.jsx'));
-const RequirementsPage = lazy(() => import('./pages/RequirementsPage.jsx'));
-const AmbiguitiesPage = lazy(() => import('./pages/AmbiguitiesPage.jsx'));
-const ScopePage = lazy(() => import('./pages/ScopePage.jsx'));
-const TechnologyPage = lazy(() => import('./pages/TechnologyPage.jsx'));
+const UnifiedWorkspacePage = lazy(() => import('./pages/UnifiedWorkspacePage.jsx'));
 const ArchitecturePage = lazy(() => import('./pages/ArchitecturePage.jsx'));
 const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 
@@ -40,48 +36,10 @@ export function App() {
               }
             />
             <Route
-              path="workspace/classification"
+              path="workspace/*"
               element={
-                <Suspense
-                  fallback={<RouteLoadingFallback label="Loading classification report…" />}
-                >
-                  <ClassificationPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="workspace/requirements"
-              element={
-                <Suspense fallback={<RouteLoadingFallback label="Loading requirement analysis…" />}>
-                  <RequirementsPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="workspace/ambiguities"
-              element={
-                <Suspense fallback={<RouteLoadingFallback label="Loading ambiguity analysis…" />}>
-                  <AmbiguitiesPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="workspace/scope"
-              element={
-                <Suspense
-                  fallback={<RouteLoadingFallback label="Loading scope and deliverables…" />}
-                >
-                  <ScopePage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="workspace/technology"
-              element={
-                <Suspense
-                  fallback={<RouteLoadingFallback label="Loading technology recommendations…" />}
-                >
-                  <TechnologyPage />
+                <Suspense fallback={<RouteLoadingFallback label="Loading analysis workspace…" />}>
+                  <UnifiedWorkspacePage />
                 </Suspense>
               }
             />

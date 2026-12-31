@@ -20,7 +20,7 @@ function getTraceStatusTone(status) {
   return 'warn';
 }
 
-export function AmbiguityReport({ ambiguityAnalysis, projectName }) {
+export function AmbiguityReport({ ambiguityAnalysis, projectName, embedded = false }) {
   const navigate = useNavigate();
   const { sessionResult, requirementsResult, scopeResult, saveScopeResult, clearScopeResult } =
     useClassificationSession();
@@ -134,25 +134,27 @@ export function AmbiguityReport({ ambiguityAnalysis, projectName }) {
   ];
 
   return (
-    <article className="mx-auto max-w-4xl space-y-8">
-      {/* Header */}
-      <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-            Ambiguity &amp; Traceability Analysis
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-            {projectName || 'Untitled Project'}
-          </h1>
-        </div>
+    <article className={embedded ? 'space-y-6' : 'mx-auto max-w-4xl space-y-8'}>
+      {/* Header (standalone only) */}
+      {!embedded && (
+        <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+              Ambiguity &amp; Traceability Analysis
+            </p>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+              {projectName || 'Untitled Project'}
+            </h1>
+          </div>
 
-        <Link
-          to="/workspace/requirements"
-          className="inline-flex shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
-        >
-          ← Back to Requirement Analysis
-        </Link>
-      </header>
+          <Link
+            to="/workspace/requirements"
+            className="inline-flex shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          >
+            ← Back to Requirement Analysis
+          </Link>
+        </header>
+      )}
 
       {/* Compact Overview Counts */}
       <section aria-label="Analysis summary">
@@ -329,7 +331,8 @@ export function AmbiguityReport({ ambiguityAnalysis, projectName }) {
                     <th className="py-2 pr-4 font-medium">Requirement ID</th>
                     <th className="py-2 pr-4 font-medium">Requirement</th>
                     <th className="py-2 pr-4 font-medium">Source Evidence</th>
-                    <th className="py-2 font-medium">Status</th>
+                    <th className="py-2 pr-4 font-medium">Traceability</th>
+                    <th className="py-2 font-medium">Completeness</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -345,8 +348,13 @@ export function AmbiguityReport({ ambiguityAnalysis, projectName }) {
                       <td className="py-3 pr-4 text-slate-600">
                         {row.sourceQuotation ? `“${row.sourceQuotation}”` : '—'}
                       </td>
-                      <td className="py-3 whitespace-nowrap">
+                      <td className="py-3 pr-4 whitespace-nowrap">
                         <Badge tone={getTraceStatusTone(row.status)}>{row.status}</Badge>
+                      </td>
+                      <td className="py-3 whitespace-nowrap">
+                        <Badge tone={row.completenessStatus === 'Incomplete' ? 'warn' : 'active'}>
+                          {row.completenessStatus || 'Complete'}
+                        </Badge>
                       </td>
                     </tr>
                   ))}
@@ -357,7 +365,7 @@ export function AmbiguityReport({ ambiguityAnalysis, projectName }) {
         </CollapsibleSection>
       </div>
 
-      {status === 'error' && error && (
+      {!embedded && status === 'error' && error && (
         <ErrorState
           code={error.code}
           message={error.message}
@@ -366,40 +374,42 @@ export function AmbiguityReport({ ambiguityAnalysis, projectName }) {
         />
       )}
 
-      {/* Footer Navigation */}
-      <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          {isGenerating ? (
-            <LoadingState label="Generating scope & deliverables…" />
-          ) : (
-            <Link
-              to="/workspace/requirements"
-              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
-            >
-              Back to Requirement Analysis
-            </Link>
-          )}
-        </div>
+      {/* Footer Navigation (standalone only) */}
+      {!embedded && (
+        <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            {isGenerating ? (
+              <LoadingState label="Generating scope & deliverables…" />
+            ) : (
+              <Link
+                to="/workspace/requirements"
+                className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+              >
+                Back to Requirement Analysis
+              </Link>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {scopeResult && !isGenerating && (
-            <Link
-              to="/workspace/scope"
-              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          <div className="flex flex-wrap items-center gap-2">
+            {scopeResult && !isGenerating && (
+              <Link
+                to="/workspace/scope"
+                className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                View Previous Report
+              </Link>
+            )}
+            <Button
+              type="button"
+              variant="primary"
+              onClick={handleContinueToScope}
+              disabled={isGenerating}
             >
-              View Previous Report
-            </Link>
-          )}
-          <Button
-            type="button"
-            variant="primary"
-            onClick={handleContinueToScope}
-            disabled={isGenerating}
-          >
-            {isGenerating ? 'Generating…' : 'Continue to Project Scope and Deliverables'}
-          </Button>
-        </div>
-      </footer>
+              {isGenerating ? 'Generating…' : 'Continue to Project Scope and Deliverables'}
+            </Button>
+          </div>
+        </footer>
+      )}
     </article>
   );
 }

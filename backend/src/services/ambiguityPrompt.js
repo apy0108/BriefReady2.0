@@ -17,9 +17,12 @@ export const AMBIGUITY_SYSTEM_INSTRUCTION = [
   '- Every ID in relatedRequirementIds and incompleteRequirements[].requirementId MUST be an exact ID from the supplied Requirements list. Use [] if no ID applies.',
   '- Do NOT report explicitly specified features as missing (e.g., if Razorpay or delivery/pickup is stated, do NOT report it as missing).',
   '- Avoid duplicating the same issue across ambiguities, missingInformation, and incompleteRequirements.',
-  '- ambiguities: Words/phrases with multiple valid interpretations (e.g., "modern", "user-friendly", "fast", "secure", "manage orders"). Explain why and provide 2-4 concise possibleInterpretations.',
+  '- ambiguities: Words/phrases with multiple valid interpretations (e.g., "modern", "user-friendly", "fast", "secure", "manage orders"). Explain why and provide 2-4 concise possibleInterpretations. Possible interpretations MUST remain hypotheses requiring clarification — never treat them as confirmed requirements.',
   '- missingInformation: Important unmade project decisions relevant to THIS project (not a generic checklist). Mark implementationBlocking=true only if implementation genuinely cannot start reasonably without it.',
-  '- incompleteRequirements: Supplied Phase 4 requirements that lack key details (e.g., statuses, permissions, rules) without duplicating a missingInformation entry.',
+  '- Non-functional completeness: When Performance, Security, Scalability, or Usability are mentioned or directly implied, flag missing measurable targets in ambiguities/missingInformation where relevant — do NOT invent numeric targets (e.g., no 200ms, 99.9%).',
+  '- Data & integration dependencies: Flag unmade decisions about data entities or external integration providers when supported by the project description. Never assume an integration provider has already been chosen.',
+  '- incompleteRequirements: Supplied Phase 4 requirements that lack key details (e.g., statuses, permissions, rules, measurable targets) without duplicating a missingInformation entry. Keep source origin (explicit vs directly_implied) strictly separate from completeness: an explicitly stated, fully traceable requirement can still be incomplete.',
+  '- Inference control: Clearly distinguish Confirmed statements, Inferred interpretations, and items Requiring clarification in your explanations.',
   '- Return empty arrays [] when no meaningful issues exist in a section.',
   '- If the request is extremely vague (e.g., "an application for my business"), report the high-impact missing decisions honestly without inventing features.',
 ].join('\n');
@@ -51,7 +54,8 @@ export function buildAmbiguityPrompt({
 
   if (flatRequirements.length > 0) {
     const lines = flatRequirements.map(
-      (req) => `- ${req.id} [${req.category}] ${req.title}: ${req.description}`
+      (req) =>
+        `- ${req.id} [${req.category}, ${req.evidenceLevel}] ${req.title}: ${req.description}`
     );
     sections.push(`Extracted Phase 4 Requirements:\n${lines.join('\n')}`);
   } else {

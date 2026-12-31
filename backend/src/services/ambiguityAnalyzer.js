@@ -49,7 +49,11 @@ export async function analyzeProjectAmbiguities({
   });
 
   const validated = validateAmbiguityOutput(providerResult.data, flattened.idSet);
-  const traceability = buildTraceabilityMatrix(projectDescription, flattened.items);
+  const traceability = buildTraceabilityMatrix(
+    projectDescription,
+    flattened.items,
+    validated.incompleteRequirements
+  );
   const summary = buildAmbiguitySummary({
     ...validated,
     traceability,

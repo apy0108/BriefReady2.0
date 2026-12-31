@@ -99,7 +99,79 @@ function ComparisonTable({ rows, stackOptions, showDomain = false }) {
   );
 }
 
-export function TechnologyReport({ technologyAnalysis, projectName }) {
+const SCORE_CRITERIA = [
+  ['requirementCompatibility', 'Requirement compatibility', 0.3],
+  ['implementationFeasibility', 'Implementation feasibility', 0.25],
+  ['performanceAndScalability', 'Performance & scalability', 0.15],
+  ['securitySuitability', 'Security suitability', 0.1],
+  ['maintenanceAndEcosystem', 'Maintenance & ecosystem', 0.1],
+  ['operationalComplexity', 'Operational simplicity', 0.1],
+];
+
+function ScoreBreakdownTable({ stackOptions, summaryWeights }) {
+  if (!Array.isArray(stackOptions) || stackOptions.length === 0) return null;
+  const hasAny = stackOptions.some((s) => s.scoreBreakdown && typeof s.scoreBreakdown === 'object');
+  if (!hasAny) return null;
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[600px] text-left text-xs">
+        <thead>
+          <tr className="border-b border-slate-200 text-slate-500">
+            <th className="py-2 pr-4 font-medium">Evaluation criteria</th>
+            <th className="py-2 pr-4 font-medium">Weight</th>
+            {stackOptions.map((stack) => (
+              <th key={stack.stackId} className="py-2 pr-4 font-medium text-slate-800">
+                {stack.stackName}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {SCORE_CRITERIA.map(([key, label, defaultWeight]) => {
+            const weight = summaryWeights?.[key] ?? defaultWeight;
+            return (
+              <tr key={key}>
+                <td className="py-2.5 pr-4 font-medium text-slate-800">{label}</td>
+                <td className="py-2.5 pr-4 font-mono text-slate-500">
+                  {Math.round(weight * 100)}%
+                </td>
+                {stackOptions.map((stack) => {
+                  const rawScore = stack.scoreBreakdown?.[key];
+                  const weighted =
+                    typeof rawScore === 'number' ? Math.round(rawScore * weight * 10) / 10 : null;
+                  return (
+                    <td key={stack.stackId} className="py-2.5 pr-4 font-mono text-slate-700">
+                      {typeof rawScore === 'number' ? (
+                        <span>
+                          {rawScore}
+                          <span className="text-slate-400"> ({weighted} pts)</span>
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+          <tr className="border-t border-slate-200 bg-slate-50/70 font-semibold text-slate-900">
+            <td className="py-2.5 pr-4">Calculated suitability score</td>
+            <td className="py-2.5 pr-4 font-mono text-slate-500">100%</td>
+            {stackOptions.map((stack) => (
+              <td key={stack.stackId} className="py-2.5 pr-4 font-mono">
+                {stack.technicalSuitabilityScore}/100
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function TechnologyReport({ technologyAnalysis, projectName, embedded = false }) {
   if (!technologyAnalysis) return null;
 
   const {
@@ -116,25 +188,27 @@ export function TechnologyReport({ technologyAnalysis, projectName }) {
   const alternatives = preferred ? stackOptions.filter((s) => s.stackId !== preferred.stackId) : [];
 
   return (
-    <article className="mx-auto max-w-5xl space-y-8">
-      {/* Header */}
-      <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-            Technology Recommendations
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-            {projectName || 'Untitled Project'}
-          </h1>
-        </div>
+    <article className={embedded ? 'space-y-6' : 'mx-auto max-w-5xl space-y-8'}>
+      {/* Header (standalone only) */}
+      {!embedded && (
+        <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+              Technology Recommendations
+            </p>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+              {projectName || 'Untitled Project'}
+            </h1>
+          </div>
 
-        <Link
-          to="/workspace/scope"
-          className="inline-flex shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
-        >
-          ← Back to Project Scope
-        </Link>
-      </header>
+          <Link
+            to="/workspace/scope"
+            className="inline-flex shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          >
+            ← Back to Project Scope
+          </Link>
+        </header>
+      )}
 
       {/* Section 1: Recommended Stack */}
       {preferred && (
@@ -340,11 +414,15 @@ export function TechnologyReport({ technologyAnalysis, projectName }) {
           )}
         </CollapsibleSection>
 
-        {/* Section 7: Recommendation Explanation & Scoring Note */}
+        {/* Section 7: Recommendation Explanation & Scoring Transparency */}
         {recommendedStack && (
-          <CollapsibleSection title="Recommendation Rationale & Scoring Note" defaultOpen>
-            <div className="space-y-3 text-xs leading-5 text-slate-700">
+          <CollapsibleSection title="Recommendation Rationale & Scoring Breakdown" defaultOpen>
+            <div className="space-y-4 text-xs leading-5 text-slate-700">
               <p>{recommendedStack.whyOverAlternatives}</p>
+              <ScoreBreakdownTable
+                stackOptions={stackOptions}
+                summaryWeights={technologyAnalysis.summary?.weights}
+              />
               {recommendedStack.assumptions?.length > 0 && (
                 <div>
                   <p className="font-medium text-slate-800">Assumptions</p>
@@ -366,32 +444,32 @@ export function TechnologyReport({ technologyAnalysis, projectName }) {
                 </div>
               )}
               <p className="border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
-                Suitability scores (0–100) are AI-assisted comparative estimates weighted across
-                requirement compatibility (30%), feasibility (25%), performance &amp; scalability
-                (15%), security (10%), maintenance &amp; ecosystem (10%), and operational simplicity
-                (10%).
+                Scores are unweighted 0–100 AI-assisted comparative evaluations multiplied by the
+                listed weights on the server so displayed totals match the exact calculation.
               </p>
             </div>
           </CollapsibleSection>
         )}
       </div>
 
-      {/* Footer Navigation */}
-      <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          to="/workspace/scope"
-          className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
-        >
-          Back to Project Scope
-        </Link>
+      {/* Footer Navigation (standalone only) */}
+      {!embedded && (
+        <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <Link
+            to="/workspace/scope"
+            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          >
+            Back to Project Scope
+          </Link>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Badge tone="planned">Coming in Phase 8</Badge>
-          <Button type="button" variant="primary" disabled aria-disabled="true">
-            Continue to Timeline and Effort Estimation
-          </Button>
-        </div>
-      </footer>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Badge tone="planned">Coming in Phase 8</Badge>
+            <Button type="button" variant="primary" disabled aria-disabled="true">
+              Continue to Timeline and Effort Estimation
+            </Button>
+          </div>
+        </footer>
+      )}
     </article>
   );
 }

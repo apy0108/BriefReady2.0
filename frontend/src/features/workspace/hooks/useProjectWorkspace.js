@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { classifyProject, formatAnalysisError } from '../../../services/analysisApiBoundary.js';
 import { useClassificationSession } from '../context/ClassificationContext.jsx';
 import {
   validatePdfFile,
@@ -12,7 +11,8 @@ import {
 
 export function useProjectWorkspace() {
   const navigate = useNavigate();
-  const { saveClassificationResult, clearClassificationResult } = useClassificationSession();
+  const { runSequentialWorkflow, clearClassificationResult, workflowState } =
+    useClassificationSession();
 
   const [projectName, setProjectNameState] = useState('');
   const [projectDomain, setProjectDomainState] = useState('');
@@ -22,21 +22,6 @@ export function useProjectWorkspace() {
 
   const [analysisStatus, setAnalysisStatus] = useState('idle'); // idle | loading | error
   const [analysisError, setAnalysisError] = useState(null);
-
-  const activeControllerRef = useRef(null);
-
-  const abortActiveRequest = useCallback(() => {
-    if (activeControllerRef.current) {
-      activeControllerRef.current.abort();
-      activeControllerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      abortActiveRequest();
-    };
-  }, [abortActiveRequest]);
 
   const setFieldError = useCallback((field, message) => {
     setErrors((prev) => {
@@ -117,8 +102,8 @@ export function useProjectWorkspace() {
     return result;
   }, [description, pdfFile, projectDomain, projectName]);
 
-  const handleAnalyseProject = useCallback(async () => {
-    if (analysisStatus === 'loading') {
+  const handleAnalyseProject = useCallback(() => {
+    if (analysisStatus === 'loading' || workflowState.running) {
       return; // Prevent accidental duplicate submissions.
     }
 
@@ -142,68 +127,31 @@ export function useProjectWorkspace() {
       return;
     }
 
-    abortActiveRequest();
-    // Clear any prior result so a failed or new submission never displays stale output.
-    clearClassificationResult();
-
-    const controller = new AbortController();
-    activeControllerRef.current = controller;
-
-    setAnalysisStatus('loading');
+    setAnalysisStatus('idle');
     setAnalysisError(null);
 
-    try {
-      const response = await classifyProject({
-        projectName,
-        projectDescription: description,
-        signal: controller.signal,
-      });
+    // Start the sequential workflow inside ClassificationProvider so route navigation
+    // to the unified workspace never aborts or duplicates the classification call.
+    runSequentialWorkflow({
+      projectName,
+      projectDescription: description,
+      startFrom: 'classification',
+      force: true,
+      resetPrevious: true,
+    });
 
-      if (activeControllerRef.current !== controller) {
-        return;
-      }
-
-      const result = response.data?.classification;
-      if (!result) {
-        throw { code: 'AI_INVALID_RESPONSE' };
-      }
-
-      saveClassificationResult({
-        classification: result,
-        projectName,
-        projectDescription: description,
-      });
-
-      setAnalysisStatus('idle');
-      setAnalysisError(null);
-      navigate('/workspace/classification');
-    } catch (error) {
-      if (error?.name === 'AbortError') {
-        return;
-      }
-      if (activeControllerRef.current !== controller) {
-        return;
-      }
-      setAnalysisError(formatAnalysisError(error));
-      setAnalysisStatus('error');
-    } finally {
-      if (activeControllerRef.current === controller) {
-        activeControllerRef.current = null;
-      }
-    }
+    navigate('/workspace/requirements');
   }, [
-    abortActiveRequest,
     analysisStatus,
-    clearClassificationResult,
     description,
     navigate,
     pdfFile,
     projectName,
-    saveClassificationResult,
+    runSequentialWorkflow,
+    workflowState.running,
   ]);
 
   const handleResetAll = useCallback(() => {
-    abortActiveRequest();
     clearClassificationResult();
     setProjectNameState('');
     setProjectDomainState('');
@@ -212,7 +160,7 @@ export function useProjectWorkspace() {
     setErrors({});
     setAnalysisStatus('idle');
     setAnalysisError(null);
-  }, [abortActiveRequest, clearClassificationResult]);
+  }, [clearClassificationResult]);
 
   const hasContent = Boolean(
     projectName.trim() || projectDomain.trim() || description.trim() || pdfFile

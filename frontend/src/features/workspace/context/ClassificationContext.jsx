@@ -1,101 +1,671 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  analyzeAmbiguities,
+  analyzeRequirements,
+  analyzeScope,
+  classifyProject,
+  formatAnalysisError,
+  recommendTechnology,
+} from '../../../services/analysisApiBoundary.js';
+import { getDownstreamStages, WORKFLOW_STAGES } from '../constants/analysisSections.js';
 
 const ClassificationContext = createContext(null);
+const STORAGE_KEY = 'briefready.workspace.v1';
+
+function createEmptyStageStates() {
+  return WORKFLOW_STAGES.reduce((acc, stage) => {
+    acc[stage] = { status: 'idle', error: null, updatedAt: null };
+    return acc;
+  }, {});
+}
+
+function loadPersistedWorkspace() {
+  if (typeof window === 'undefined' || !window.sessionStorage) return null;
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+
+    // Never resume an old "in_progress" spinner after a page reload.
+    const restoredStages = createEmptyStageStates();
+    if (parsed.stageStates && typeof parsed.stageStates === 'object') {
+      for (const stage of WORKFLOW_STAGES) {
+        const entry = parsed.stageStates[stage];
+        if (!entry || typeof entry !== 'object') continue;
+        restoredStages[stage] = {
+          status: entry.status === 'in_progress' ? 'idle' : entry.status || 'idle',
+          error: entry.status === 'failed' ? entry.error || null : null,
+          updatedAt: entry.updatedAt || null,
+        };
+      }
+    }
+
+    return {
+      sessionResult: parsed.sessionResult || null,
+      requirementsResult: parsed.requirementsResult || null,
+      ambiguityResult: parsed.ambiguityResult || null,
+      scopeResult: parsed.scopeResult || null,
+      technologyResult: parsed.technologyResult || null,
+      stageStates: restoredStages,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function persistWorkspace(snapshot) {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage quota or privacy-mode errors gracefully.
+  }
+}
+
+function clearPersistedWorkspace() {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors gracefully.
+  }
+}
 
 /**
- * Holds classification, requirements, ambiguity, scope, and technology analysis results
- * purely in memory for the current SPA session (no localStorage/sessionStorage, no DB).
+ * Holds analysis results, stage statuses, sessionStorage persistence, and the
+ * sequential workflow runner so switching sections never aborts or duplicates API calls.
  */
 export function ClassificationProvider({ children }) {
-  const [sessionResult, setSessionResult] = useState(null);
-  const [requirementsResult, setRequirementsResult] = useState(null);
-  const [ambiguityResult, setAmbiguityResult] = useState(null);
-  const [scopeResult, setScopeResult] = useState(null);
-  const [technologyResult, setTechnologyResult] = useState(null);
+  const initialRef = useRef(undefined);
+  if (initialRef.current === undefined) {
+    initialRef.current = loadPersistedWorkspace();
+  }
+  const initial = initialRef.current;
+
+  const [sessionResult, setSessionResult] = useState(() => initial?.sessionResult || null);
+  const [requirementsResult, setRequirementsResult] = useState(
+    () => initial?.requirementsResult || null
+  );
+  const [ambiguityResult, setAmbiguityResult] = useState(() => initial?.ambiguityResult || null);
+  const [scopeResult, setScopeResult] = useState(() => initial?.scopeResult || null);
+  const [technologyResult, setTechnologyResult] = useState(() => initial?.technologyResult || null);
+  const [stageStates, setStageStates] = useState(
+    () => initial?.stageStates || createEmptyStageStates()
+  );
+  const [workflowState, setWorkflowState] = useState({
+    running: false,
+    activeStage: null,
+    failedStage: null,
+  });
+
+  // Live snapshot ref so sequential stages always read the freshly completed upstream result.
+  const snapshotRef = useRef({
+    sessionResult: initial?.sessionResult || null,
+    requirementsResult: initial?.requirementsResult || null,
+    ambiguityResult: initial?.ambiguityResult || null,
+    scopeResult: initial?.scopeResult || null,
+    technologyResult: initial?.technologyResult || null,
+    stageStates: initial?.stageStates || createEmptyStageStates(),
+  });
+
+  const inFlightStagesRef = useRef(new Set());
+  const workflowControllerRef = useRef(null);
+  const runIdRef = useRef(0);
+
+  useEffect(() => {
+    snapshotRef.current = {
+      sessionResult,
+      requirementsResult,
+      ambiguityResult,
+      scopeResult,
+      technologyResult,
+      stageStates,
+    };
+  }, [
+    sessionResult,
+    requirementsResult,
+    ambiguityResult,
+    scopeResult,
+    technologyResult,
+    stageStates,
+  ]);
+
+  useEffect(() => {
+    if (
+      !sessionResult &&
+      !requirementsResult &&
+      !ambiguityResult &&
+      !scopeResult &&
+      !technologyResult
+    ) {
+      clearPersistedWorkspace();
+      return;
+    }
+    persistWorkspace({
+      sessionResult,
+      requirementsResult,
+      ambiguityResult,
+      scopeResult,
+      technologyResult,
+      stageStates,
+    });
+  }, [
+    sessionResult,
+    requirementsResult,
+    ambiguityResult,
+    scopeResult,
+    technologyResult,
+    stageStates,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (workflowControllerRef.current) {
+        workflowControllerRef.current.abort();
+      }
+    };
+  }, []);
+
+  const updateStageState = useCallback((stageKey, patch) => {
+    setStageStates((prev) => {
+      const next = {
+        ...prev,
+        [stageKey]: {
+          ...prev[stageKey],
+          ...patch,
+        },
+      };
+      snapshotRef.current.stageStates = next;
+      return next;
+    });
+  }, []);
+
+  const markDownstreamStale = useCallback((stageKey) => {
+    const downstream = getDownstreamStages(stageKey);
+    if (downstream.length === 0) return;
+
+    setStageStates((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const dep of downstream) {
+        if (next[dep]?.status === 'completed' || next[dep]?.status === 'failed') {
+          next[dep] = {
+            ...next[dep],
+            status: 'stale',
+            error: null,
+          };
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      snapshotRef.current.stageStates = next;
+      return next;
+    });
+  }, []);
 
   const saveClassificationResult = useCallback(
     ({ classification, projectName, projectDescription }) => {
-      setSessionResult({
+      const now = new Date().toISOString();
+      const entry = {
         classification,
         projectName: typeof projectName === 'string' ? projectName.trim() : '',
         projectDescription: typeof projectDescription === 'string' ? projectDescription.trim() : '',
-        createdAt: new Date().toISOString(),
-      });
+        createdAt: now,
+      };
+      snapshotRef.current.sessionResult = entry;
+      setSessionResult(entry);
       setRequirementsResult(null);
       setAmbiguityResult(null);
       setScopeResult(null);
       setTechnologyResult(null);
+      snapshotRef.current.requirementsResult = null;
+      snapshotRef.current.ambiguityResult = null;
+      snapshotRef.current.scopeResult = null;
+      snapshotRef.current.technologyResult = null;
+
+      const fresh = createEmptyStageStates();
+      fresh.classification = { status: 'completed', error: null, updatedAt: now };
+      snapshotRef.current.stageStates = fresh;
+      setStageStates(fresh);
     },
     []
   );
 
   const clearClassificationResult = useCallback(() => {
+    runIdRef.current += 1;
+    if (workflowControllerRef.current) {
+      workflowControllerRef.current.abort();
+      workflowControllerRef.current = null;
+    }
+    inFlightStagesRef.current.clear();
+    snapshotRef.current = {
+      sessionResult: null,
+      requirementsResult: null,
+      ambiguityResult: null,
+      scopeResult: null,
+      technologyResult: null,
+      stageStates: createEmptyStageStates(),
+    };
     setSessionResult(null);
     setRequirementsResult(null);
     setAmbiguityResult(null);
     setScopeResult(null);
     setTechnologyResult(null);
+    setStageStates(createEmptyStageStates());
+    setWorkflowState({ running: false, activeStage: null, failedStage: null });
+    clearPersistedWorkspace();
   }, []);
 
-  const saveRequirementsResult = useCallback(({ projectOverview, requirements }) => {
-    setRequirementsResult({
-      projectOverview,
-      requirements,
-      createdAt: new Date().toISOString(),
-    });
-    setAmbiguityResult(null);
-    setScopeResult(null);
-    setTechnologyResult(null);
-  }, []);
+  const saveRequirementsResult = useCallback(
+    ({ projectOverview, requirements }, { markStale = true } = {}) => {
+      const now = new Date().toISOString();
+      const entry = { projectOverview, requirements, createdAt: now };
+      snapshotRef.current.requirementsResult = entry;
+      setRequirementsResult(entry);
+      updateStageState('requirements', { status: 'completed', error: null, updatedAt: now });
+      if (markStale) {
+        markDownstreamStale('requirements');
+      }
+    },
+    [markDownstreamStale, updateStageState]
+  );
 
   const clearRequirementsResult = useCallback(() => {
+    snapshotRef.current.requirementsResult = null;
     setRequirementsResult(null);
-    setAmbiguityResult(null);
-    setScopeResult(null);
-    setTechnologyResult(null);
-  }, []);
+    updateStageState('requirements', { status: 'idle', error: null, updatedAt: null });
+    markDownstreamStale('requirements');
+  }, [markDownstreamStale, updateStageState]);
 
-  const saveAmbiguityResult = useCallback(({ ambiguityAnalysis, projectName }) => {
-    setAmbiguityResult({
-      ambiguityAnalysis,
-      projectName: typeof projectName === 'string' ? projectName.trim() : '',
-      createdAt: new Date().toISOString(),
-    });
-    setScopeResult(null);
-    setTechnologyResult(null);
-  }, []);
+  const saveAmbiguityResult = useCallback(
+    ({ ambiguityAnalysis, projectName }, { markStale = true } = {}) => {
+      const now = new Date().toISOString();
+      const entry = {
+        ambiguityAnalysis,
+        projectName: typeof projectName === 'string' ? projectName.trim() : '',
+        createdAt: now,
+      };
+      snapshotRef.current.ambiguityResult = entry;
+      setAmbiguityResult(entry);
+      updateStageState('ambiguities', { status: 'completed', error: null, updatedAt: now });
+      if (markStale) {
+        markDownstreamStale('ambiguities');
+      }
+    },
+    [markDownstreamStale, updateStageState]
+  );
 
   const clearAmbiguityResult = useCallback(() => {
+    snapshotRef.current.ambiguityResult = null;
     setAmbiguityResult(null);
-    setScopeResult(null);
-    setTechnologyResult(null);
-  }, []);
+    updateStageState('ambiguities', { status: 'idle', error: null, updatedAt: null });
+    markDownstreamStale('ambiguities');
+  }, [markDownstreamStale, updateStageState]);
 
-  const saveScopeResult = useCallback(({ scopeAnalysis, projectName }) => {
-    setScopeResult({
-      scopeAnalysis,
-      projectName: typeof projectName === 'string' ? projectName.trim() : '',
-      createdAt: new Date().toISOString(),
-    });
-    setTechnologyResult(null);
-  }, []);
+  const saveScopeResult = useCallback(
+    ({ scopeAnalysis, projectName }, { markStale = true } = {}) => {
+      const now = new Date().toISOString();
+      const entry = {
+        scopeAnalysis,
+        projectName: typeof projectName === 'string' ? projectName.trim() : '',
+        createdAt: now,
+      };
+      snapshotRef.current.scopeResult = entry;
+      setScopeResult(entry);
+      updateStageState('scope', { status: 'completed', error: null, updatedAt: now });
+      if (markStale) {
+        markDownstreamStale('scope');
+      }
+    },
+    [markDownstreamStale, updateStageState]
+  );
 
   const clearScopeResult = useCallback(() => {
+    snapshotRef.current.scopeResult = null;
     setScopeResult(null);
-    setTechnologyResult(null);
-  }, []);
+    updateStageState('scope', { status: 'idle', error: null, updatedAt: null });
+    markDownstreamStale('scope');
+  }, [markDownstreamStale, updateStageState]);
 
-  const saveTechnologyResult = useCallback(({ technologyAnalysis, projectName }) => {
-    setTechnologyResult({
-      technologyAnalysis,
-      projectName: typeof projectName === 'string' ? projectName.trim() : '',
-      createdAt: new Date().toISOString(),
-    });
-  }, []);
+  const saveTechnologyResult = useCallback(
+    ({ technologyAnalysis, projectName }) => {
+      const now = new Date().toISOString();
+      const entry = {
+        technologyAnalysis,
+        projectName: typeof projectName === 'string' ? projectName.trim() : '',
+        createdAt: now,
+      };
+      snapshotRef.current.technologyResult = entry;
+      setTechnologyResult(entry);
+      updateStageState('technology', { status: 'completed', error: null, updatedAt: now });
+    },
+    [updateStageState]
+  );
 
   const clearTechnologyResult = useCallback(() => {
+    snapshotRef.current.technologyResult = null;
     setTechnologyResult(null);
+    updateStageState('technology', { status: 'idle', error: null, updatedAt: null });
+  }, [updateStageState]);
+
+  /**
+   * Executes a single analysis stage using the shared API boundary.
+   * Reused by both automatic sequential workflow and manual run/retry buttons.
+   */
+  const runStage = useCallback(
+    async (
+      stageKey,
+      {
+        force = false,
+        inputOverride = null,
+        signal = null,
+        runId = null,
+        markDownstreamOnSuccess = true,
+      } = {}
+    ) => {
+      if (!WORKFLOW_STAGES.includes(stageKey)) {
+        return { ok: false, skipped: true };
+      }
+
+      // Duplicate request guard.
+      if (inFlightStagesRef.current.has(stageKey)) {
+        return { ok: false, skipped: true, reason: 'already_in_flight' };
+      }
+
+      const snap = snapshotRef.current;
+      const existingDataMap = {
+        classification: snap.sessionResult?.classification,
+        requirements: snap.requirementsResult?.requirements,
+        ambiguities: snap.ambiguityResult?.ambiguityAnalysis,
+        scope: snap.scopeResult?.scopeAnalysis,
+        technology: snap.technologyResult?.technologyAnalysis,
+      };
+      const existingStatus = snap.stageStates[stageKey]?.status;
+
+      // Reuse already completed & fresh results unless caller explicitly forces regeneration.
+      if (!force && existingDataMap[stageKey] && existingStatus === 'completed') {
+        return { ok: true, reused: true };
+      }
+
+      const projectName = inputOverride?.projectName ?? snap.sessionResult?.projectName ?? '';
+      const projectDescription =
+        inputOverride?.projectDescription ?? snap.sessionResult?.projectDescription ?? '';
+
+      if (!projectDescription.trim()) {
+        const missingErr = {
+          code: 'MISSING_DESCRIPTION',
+          message:
+            'Original project description is unavailable. Return to Project Input and run again.',
+        };
+        updateStageState(stageKey, { status: 'failed', error: missingErr });
+        return { ok: false, error: missingErr };
+      }
+
+      inFlightStagesRef.current.add(stageKey);
+      updateStageState(stageKey, { status: 'in_progress', error: null });
+
+      const ownController = signal ? null : new AbortController();
+      const effectiveSignal = signal || ownController.signal;
+
+      try {
+        if (stageKey === 'classification') {
+          const response = await classifyProject({
+            projectName,
+            projectDescription,
+            signal: effectiveSignal,
+          });
+          if (runId !== null && runIdRef.current !== runId) return { ok: false, aborted: true };
+          const classification = response.data?.classification;
+          if (!classification) throw { code: 'AI_INVALID_RESPONSE' };
+          saveClassificationResult({ classification, projectName, projectDescription });
+          return { ok: true };
+        }
+
+        if (stageKey === 'requirements') {
+          const response = await analyzeRequirements({
+            projectName,
+            projectDescription,
+            classification: snap.sessionResult?.classification || null,
+            signal: effectiveSignal,
+          });
+          if (runId !== null && runIdRef.current !== runId) return { ok: false, aborted: true };
+          if (!response.data?.projectOverview || !response.data?.requirements) {
+            throw { code: 'AI_INVALID_RESPONSE' };
+          }
+          saveRequirementsResult(
+            {
+              projectOverview: response.data.projectOverview,
+              requirements: response.data.requirements,
+            },
+            { markStale: markDownstreamOnSuccess }
+          );
+          return { ok: true };
+        }
+
+        if (stageKey === 'ambiguities') {
+          if (!snap.requirementsResult?.requirements) {
+            throw {
+              code: 'MISSING_CONTEXT',
+              message: 'Requirement Analysis must complete before Ambiguity Analysis.',
+            };
+          }
+          const response = await analyzeAmbiguities({
+            projectName,
+            projectDescription,
+            classification: snap.sessionResult?.classification || null,
+            requirements: snap.requirementsResult.requirements,
+            signal: effectiveSignal,
+          });
+          if (runId !== null && runIdRef.current !== runId) return { ok: false, aborted: true };
+          if (!response.data?.ambiguityAnalysis) {
+            throw { code: 'AI_INVALID_RESPONSE' };
+          }
+          saveAmbiguityResult(
+            {
+              ambiguityAnalysis: response.data.ambiguityAnalysis,
+              projectName,
+            },
+            { markStale: markDownstreamOnSuccess }
+          );
+          return { ok: true };
+        }
+
+        if (stageKey === 'scope') {
+          if (!snap.requirementsResult?.requirements) {
+            throw {
+              code: 'MISSING_CONTEXT',
+              message: 'Requirement Analysis must complete before Project Scope.',
+            };
+          }
+          const response = await analyzeScope({
+            projectName,
+            projectDescription,
+            classification: snap.sessionResult?.classification || null,
+            requirements: snap.requirementsResult.requirements,
+            ambiguityAnalysis: snap.ambiguityResult?.ambiguityAnalysis || null,
+            signal: effectiveSignal,
+          });
+          if (runId !== null && runIdRef.current !== runId) return { ok: false, aborted: true };
+          if (!response.data?.scopeAnalysis) {
+            throw { code: 'AI_INVALID_RESPONSE' };
+          }
+          saveScopeResult(
+            {
+              scopeAnalysis: response.data.scopeAnalysis,
+              projectName,
+            },
+            { markStale: markDownstreamOnSuccess }
+          );
+          return { ok: true };
+        }
+
+        if (stageKey === 'technology') {
+          const response = await recommendTechnology({
+            projectName,
+            projectDescription,
+            classification: snap.sessionResult?.classification || null,
+            requirements: snap.requirementsResult?.requirements || null,
+            ambiguityAnalysis: snap.ambiguityResult?.ambiguityAnalysis || null,
+            scopeAnalysis: snap.scopeResult?.scopeAnalysis || null,
+            signal: effectiveSignal,
+          });
+          if (runId !== null && runIdRef.current !== runId) return { ok: false, aborted: true };
+          if (!response.data?.technologyAnalysis) {
+            throw { code: 'AI_INVALID_RESPONSE' };
+          }
+          saveTechnologyResult({
+            technologyAnalysis: response.data.technologyAnalysis,
+            projectName,
+          });
+          return { ok: true };
+        }
+
+        return { ok: false, skipped: true };
+      } catch (err) {
+        if (err?.name === 'AbortError' || (runId !== null && runIdRef.current !== runId)) {
+          // Restore previous completed/stale status if aborted mid-run instead of showing error.
+          const hadData = Boolean(existingDataMap[stageKey]);
+          updateStageState(stageKey, {
+            status: hadData ? 'stale' : 'idle',
+            error: null,
+          });
+          return { ok: false, aborted: true };
+        }
+        const formatted = formatAnalysisError(err);
+        updateStageState(stageKey, { status: 'failed', error: formatted });
+        return { ok: false, error: formatted };
+      } finally {
+        inFlightStagesRef.current.delete(stageKey);
+      }
+    },
+    [
+      saveAmbiguityResult,
+      saveClassificationResult,
+      saveRequirementsResult,
+      saveScopeResult,
+      saveTechnologyResult,
+      updateStageState,
+    ]
+  );
+
+  const cancelWorkflow = useCallback(() => {
+    runIdRef.current += 1;
+    if (workflowControllerRef.current) {
+      workflowControllerRef.current.abort();
+      workflowControllerRef.current = null;
+    }
+    setWorkflowState((prev) => ({
+      running: false,
+      activeStage: null,
+      failedStage: prev.failedStage,
+    }));
   }, []);
+
+  /**
+   * Executes implemented analysis stages strictly sequentially (no Promise.all).
+   * Stops immediately on failure, preserves completed upstream results, and allows resuming.
+   */
+  const runSequentialWorkflow = useCallback(
+    async ({
+      projectName = '',
+      projectDescription = '',
+      startFrom = 'classification',
+      force = false,
+      resetPrevious = false,
+    } = {}) => {
+      if (workflowControllerRef.current) {
+        workflowControllerRef.current.abort();
+      }
+      const runId = ++runIdRef.current;
+      const controller = new AbortController();
+      workflowControllerRef.current = controller;
+
+      if (resetPrevious) {
+        snapshotRef.current = {
+          sessionResult: projectDescription.trim()
+            ? {
+                classification: null,
+                projectName: projectName.trim(),
+                projectDescription: projectDescription.trim(),
+                createdAt: null,
+              }
+            : null,
+          requirementsResult: null,
+          ambiguityResult: null,
+          scopeResult: null,
+          technologyResult: null,
+          stageStates: createEmptyStageStates(),
+        };
+        setSessionResult(snapshotRef.current.sessionResult);
+        setRequirementsResult(null);
+        setAmbiguityResult(null);
+        setScopeResult(null);
+        setTechnologyResult(null);
+        setStageStates(createEmptyStageStates());
+      }
+
+      const startIdx = Math.max(0, WORKFLOW_STAGES.indexOf(startFrom));
+      const stagesToRun = WORKFLOW_STAGES.slice(startIdx);
+
+      setWorkflowState({ running: true, activeStage: stagesToRun[0] || null, failedStage: null });
+
+      for (const stageKey of stagesToRun) {
+        if (runIdRef.current !== runId) {
+          return { ok: false, aborted: true };
+        }
+
+        setWorkflowState({ running: true, activeStage: stageKey, failedStage: null });
+
+        const stageResult = await runStage(stageKey, {
+          force: force && stageKey === startFrom,
+          inputOverride: stageKey === 'classification' ? { projectName, projectDescription } : null,
+          signal: controller.signal,
+          runId,
+          markDownstreamOnSuccess: true,
+        });
+
+        if (runIdRef.current !== runId || stageResult.aborted) {
+          return { ok: false, aborted: true };
+        }
+
+        if (!stageResult.ok && !stageResult.skipped) {
+          workflowControllerRef.current = null;
+          setWorkflowState({ running: false, activeStage: null, failedStage: stageKey });
+          return { ok: false, failedStage: stageKey, error: stageResult.error };
+        }
+      }
+
+      if (runIdRef.current === runId) {
+        workflowControllerRef.current = null;
+        setWorkflowState({ running: false, activeStage: null, failedStage: null });
+      }
+      return { ok: true };
+    },
+    [runStage]
+  );
+
+  const retryStage = useCallback(
+    async (stageKey, { continueSequence = true } = {}) => {
+      if (continueSequence) {
+        return runSequentialWorkflow({
+          startFrom: stageKey,
+          force: true,
+          resetPrevious: false,
+        });
+      }
+      return runStage(stageKey, { force: true, markDownstreamOnSuccess: true });
+    },
+    [runSequentialWorkflow, runStage]
+  );
 
   const value = useMemo(
     () => ({
@@ -104,6 +674,8 @@ export function ClassificationProvider({ children }) {
       ambiguityResult,
       scopeResult,
       technologyResult,
+      stageStates,
+      workflowState,
       saveClassificationResult,
       clearClassificationResult,
       saveRequirementsResult,
@@ -114,6 +686,10 @@ export function ClassificationProvider({ children }) {
       clearScopeResult,
       saveTechnologyResult,
       clearTechnologyResult,
+      runStage,
+      runSequentialWorkflow,
+      retryStage,
+      cancelWorkflow,
     }),
     [
       sessionResult,
@@ -121,6 +697,8 @@ export function ClassificationProvider({ children }) {
       ambiguityResult,
       scopeResult,
       technologyResult,
+      stageStates,
+      workflowState,
       saveClassificationResult,
       clearClassificationResult,
       saveRequirementsResult,
@@ -131,6 +709,10 @@ export function ClassificationProvider({ children }) {
       clearScopeResult,
       saveTechnologyResult,
       clearTechnologyResult,
+      runStage,
+      runSequentialWorkflow,
+      retryStage,
+      cancelWorkflow,
     ]
   );
 

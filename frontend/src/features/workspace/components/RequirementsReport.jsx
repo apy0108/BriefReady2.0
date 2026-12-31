@@ -71,7 +71,7 @@ function RequirementItem({ item, detailed }) {
   );
 }
 
-export function RequirementsReport({ projectOverview, requirements }) {
+export function RequirementsReport({ projectOverview, requirements, embedded = false }) {
   const navigate = useNavigate();
   const { sessionResult, ambiguityResult, saveAmbiguityResult, clearAmbiguityResult } =
     useClassificationSession();
@@ -159,25 +159,27 @@ export function RequirementsReport({ projectOverview, requirements }) {
   const isAnalysing = status === 'loading';
 
   return (
-    <article className="mx-auto max-w-4xl space-y-8">
-      {/* Header */}
-      <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-            Requirement Analysis
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-            {projectOverview.projectName || 'Untitled Project'}
-          </h1>
-        </div>
+    <article className={embedded ? 'space-y-6' : 'mx-auto max-w-4xl space-y-8'}>
+      {/* Header (standalone only) */}
+      {!embedded && (
+        <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+              Requirement Analysis
+            </p>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+              {projectOverview.projectName || 'Untitled Project'}
+            </h1>
+          </div>
 
-        <Link
-          to="/workspace/classification"
-          className="inline-flex shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
-        >
-          ← Back to Classification
-        </Link>
-      </header>
+          <Link
+            to="/workspace/classification"
+            className="inline-flex shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          >
+            ← Back to Classification
+          </Link>
+        </header>
+      )}
 
       {/* Project Overview */}
       <section aria-labelledby="requirements-overview-heading">
@@ -231,7 +233,7 @@ export function RequirementsReport({ projectOverview, requirements }) {
         })}
       </div>
 
-      {status === 'error' && error && (
+      {!embedded && status === 'error' && error && (
         <ErrorState
           code={error.code}
           message={error.message}
@@ -240,40 +242,42 @@ export function RequirementsReport({ projectOverview, requirements }) {
         />
       )}
 
-      {/* Navigation Footer */}
-      <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          {isAnalysing ? (
-            <LoadingState label="Analysing ambiguities…" />
-          ) : (
-            <Link
-              to="/workspace/classification"
-              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
-            >
-              Back to Classification
-            </Link>
-          )}
-        </div>
+      {/* Navigation Footer (standalone only) */}
+      {!embedded && (
+        <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            {isAnalysing ? (
+              <LoadingState label="Analysing ambiguities…" />
+            ) : (
+              <Link
+                to="/workspace/classification"
+                className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+              >
+                Back to Classification
+              </Link>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {ambiguityResult && !isAnalysing && (
-            <Link
-              to="/workspace/ambiguities"
-              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          <div className="flex flex-wrap items-center gap-2">
+            {ambiguityResult && !isAnalysing && (
+              <Link
+                to="/workspace/ambiguities"
+                className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                View Previous Report
+              </Link>
+            )}
+            <Button
+              type="button"
+              variant="primary"
+              onClick={handleAnalyseAmbiguities}
+              disabled={isAnalysing}
             >
-              View Previous Report
-            </Link>
-          )}
-          <Button
-            type="button"
-            variant="primary"
-            onClick={handleAnalyseAmbiguities}
-            disabled={isAnalysing}
-          >
-            {isAnalysing ? 'Analysing…' : 'Analyse Ambiguities'}
-          </Button>
-        </div>
-      </footer>
+              {isAnalysing ? 'Analysing…' : 'Analyse Ambiguities'}
+            </Button>
+          </div>
+        </footer>
+      )}
     </article>
   );
 }

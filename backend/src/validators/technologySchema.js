@@ -18,11 +18,12 @@ export const TECH_NECESSITY_LEVELS = Object.freeze(['required', 'optional']);
 export const ADVANCED_COMPARISON_DOMAINS = Object.freeze([
   'Architecture',
   'Performance',
-  'Scalability',
-  'Security',
-  'Database',
-  'Deployment & Operations',
-  'Ecosystem',
+  'Data consistency',
+  'Security architecture',
+  'Integration complexity',
+  'Deployment & operations',
+  'Vendor lock-in',
+  'Maintainability',
 ]);
 
 export const SUITABILITY_WEIGHTS = Object.freeze({

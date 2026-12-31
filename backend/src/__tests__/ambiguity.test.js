@@ -90,11 +90,14 @@ describe('traceabilityBuilder', () => {
       ],
     });
 
-    const matrix = buildTraceabilityMatrix(desc, items);
+    const matrix = buildTraceabilityMatrix(desc, items, [{ requirementId: 'FR-001' }]);
     assert.equal(matrix[0].status, 'Fully supported');
+    assert.equal(matrix[0].completenessStatus, 'Incomplete');
     assert.equal(matrix[0].sourceQuotation, 'place orders online');
     assert.equal(matrix[1].status, 'Directly implied');
+    assert.equal(matrix[1].completenessStatus, 'Complete');
     assert.equal(matrix[2].status, 'Partially supported');
+    assert.equal(matrix[2].completenessStatus, 'Complete');
     assert.equal(matrix[2].sourceQuotation, '');
   });
 

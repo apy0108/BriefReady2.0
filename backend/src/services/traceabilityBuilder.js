@@ -9,8 +9,19 @@ function normalizeForMatch(text) {
  * Builds requirement traceability deterministically from the original project description
  * and Phase 4 extracted requirements — eliminating hallucinated quotations and saving tokens.
  */
-export function buildTraceabilityMatrix(projectDescription, flatRequirements) {
+export function buildTraceabilityMatrix(
+  projectDescription,
+  flatRequirements,
+  incompleteRequirements = []
+) {
   const normalizedDoc = normalizeForMatch(projectDescription);
+  const incompleteIds = new Set(
+    Array.isArray(incompleteRequirements)
+      ? incompleteRequirements
+          .map((item) => (typeof item?.requirementId === 'string' ? item.requirementId.trim() : ''))
+          .filter(Boolean)
+      : []
+  );
 
   return flatRequirements.map((req) => {
     const quote = req.sourceText || '';
@@ -33,6 +44,8 @@ export function buildTraceabilityMatrix(projectDescription, flatRequirements) {
       sourceQuotation: quoteVerified ? quote : '',
       evidenceLevel: req.evidenceLevel,
       status: traceabilityStatus,
+      // Keep source traceability strictly separate from requirement completeness.
+      completenessStatus: incompleteIds.has(req.id) ? 'Incomplete' : 'Complete',
     };
   });
 }
