@@ -1,6 +1,7 @@
 import { AppError, ErrorCodes } from '../utils/errors.js';
 import { handleAnalyzeAmbiguities } from './analyzeAmbiguities.js';
 import { handleAnalyzeRequirements } from './analyzeRequirements.js';
+import { handleAnalyzeScope } from './analyzeScope.js';
 import { handleClassify } from './classify.js';
 import { handleHealthCheck } from './health.js';
 
@@ -31,6 +32,12 @@ const ROUTES = new Map([
     '/api/analyze-ambiguities',
     {
       POST: handleAnalyzeAmbiguities,
+    },
+  ],
+  [
+    '/api/analyze-scope',
+    {
+      POST: handleAnalyzeScope,
     },
   ],
 ]);

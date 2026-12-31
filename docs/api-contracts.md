@@ -288,6 +288,52 @@ Analyses ambiguities, missing decisions, and incomplete requirements via Gemini,
 - `impact` must be `High`, `Medium`, or `Low`; `importance` must be `Critical`, `Important`, or `Optional`.
 - Traceability status (`Fully supported`, `Directly implied`, `Partially supported`) and summary counts are computed deterministically server-side from verbatim `sourceText` matching against `projectDescription`.
 
+### `POST /api/analyze-scope` (Phase 6)
+
+Converts the original project description, Phase 4 requirements, and Phase 5 findings into project objectives, in/out-of-scope features, scope boundaries, deliverables, testable acceptance criteria, client clarification questions, and dependencies.
+
+**Request body:** `{ projectName?, projectDescription, classification?, requirements, ambiguityAnalysis? }`
+
+**Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "scopeAnalysis": {
+      "projectObjectives": [],
+      "inScope": [],
+      "outOfScope": [],
+      "scopeBoundaries": [],
+      "deliverables": [],
+      "acceptanceCriteria": [],
+      "clarificationQuestions": [],
+      "dependencies": [],
+      "summary": {
+        "objectiveCount": 0,
+        "inScopeCount": 0,
+        "outOfScopeCount": 0,
+        "deliverableCount": 0,
+        "acceptanceCriteriaCount": 0,
+        "clarificationQuestionCount": 0,
+        "dependencyCount": 0
+      }
+    }
+  },
+  "meta": {
+    "requestId": "...",
+    "durationMs": 0,
+    "model": "gemini-3.5-flash-lite",
+    "providerLatencyMs": 0
+  }
+}
+```
+
+**Validation rules:**
+- IDs (`OBJ-*`, `SCP-*`, `OOS-*`, `DEL-*`, `AC-*`, `Q-*`, `DEP-*`) must be unique across the response.
+- Every `relatedRequirementIds` entry must match a Phase 4 requirement ID; every `relatedFindingIds` entry must match a Phase 5 `AMB-*` or `MISS-*` ID; every non-null `relatedDeliverableId` must match a returned `DEL-*` ID.
+- Summary counts are computed deterministically server-side.
+
 ## Guidelines for Future Endpoints
 
 1. Parse JSON request bodies via `readJsonWithLimit(request, config.maxRequestBodyBytes)`.

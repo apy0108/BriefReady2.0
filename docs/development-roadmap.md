@@ -9,8 +9,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | Phase 2B | Complete Frontend Development & Core UI Integration | Complete |
 | Phase 3 | Core Gemini Integration and Project Classification | Complete |
 | Phase 4 | Requirement Analysis | Complete |
-| Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Complete (awaiting review) |
-| Phase 6 | Project Scope, Deliverables, and Client Questions | Planned |
+| Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Complete |
+| Phase 6 | Project Scope, Deliverables, and Client Questions | Complete (awaiting review) |
 | Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Planned |
 | Phase 8 | Timeline and Effort Estimation | Planned |
 | Phase 9 | Development Roadmap Generation | Planned |
@@ -64,8 +64,11 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - Lazy-loaded `/workspace/ambiguities` report page with compact counts, collapsible sections, responsive traceability table, and disabled **Continue to Project Scope and Deliverables** (`Coming in Phase 6`).
 - Verified with unit tests and genuine live Gemini test cases.
 
-### Phase 6 — Project Scope, Deliverables, and Client Questions
-- Define bounded in-scope / out-of-scope items, deliverables checklist, and targeted client clarification questions.
+### Phase 6 — Project Scope, Deliverables, and Client Questions (Current)
+- Modular `scopeSchema.js`, `scopePrompt.js`, `scopeAnalyzer.js`, and `POST /api/analyze-scope` reusing the shared `geminiProvider.js`.
+- Generates objectives (`explicit`/`proposed`), in/out-of-scope features, scope boundaries, deliverables checklist, testable acceptance criteria, client clarification questions, and dependencies with strict cross-phase ID validation.
+- Lazy-loaded `/workspace/scope` report page with compact counts, collapsible sections, and disabled **Continue to Technology Recommendations** (`Coming in Phase 7`).
+- Verified with unit tests and genuine live Gemini Phase 4 → 5 → 6 test cases.
 
 ### Phase 7 — Technology Stack Recommendations and Comparison
 - Provide 2–3 suitable stack alternatives ranked on technical feasibility, complexity, scalability, development effort, maintainability, and cost.

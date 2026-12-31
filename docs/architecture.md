@@ -110,7 +110,19 @@ RequirementsPage -> analysisApiBoundary.analyzeAmbiguities() -> POST /api/analyz
 
 Key optimization: **Traceability and summary counts are computed deterministically on the backend** by verifying each Phase 4 `sourceText` directly inside the original `projectDescription`. This guarantees zero hallucinated quotations and reduces Gemini output tokens and latency.
 
-## AI Integration Boundary (Phase 6+)
+## Project Scope, Deliverables & Clarification Questions (Phase 6)
+
+Reuses the shared `geminiProvider.js`, `flattenRequirements()`, `ClassificationContext.jsx`, and `CollapsibleSection.jsx`:
+
+```text
+AmbiguitiesPage -> analysisApiBoundary.analyzeScope() -> POST /api/analyze-scope
+  -> scopeAnalyzer.js (scopePrompt.js + geminiProvider.js + scopeSchema.js)
+  -> ScopePage (/workspace/scope)
+```
+
+Strict cross-phase reference validation ensures every requirement ID, Phase 5 finding ID (`AMB-*`/`MISS-*`), and deliverable ID (`DEL-*`) in acceptance criteria resolves cleanly. Summary counts are computed server-side.
+
+## AI Integration Boundary (Phase 7+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 

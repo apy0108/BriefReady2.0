@@ -1,7 +1,12 @@
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { CollapsibleSection } from '../../../components/ui/CollapsibleSection.jsx';
+import { ErrorState } from '../../../components/ui/ErrorState.jsx';
+import { LoadingState } from '../../../components/ui/LoadingState.jsx';
+import { analyzeScope, formatAnalysisError } from '../../../services/analysisApiBoundary.js';
+import { useClassificationSession } from '../context/ClassificationContext.jsx';
 
 function getImpactTone(level) {
   if (level === 'High' || level === 'Critical') return 'error';
@@ -16,7 +21,93 @@ function getTraceStatusTone(status) {
 }
 
 export function AmbiguityReport({ ambiguityAnalysis, projectName }) {
+  const navigate = useNavigate();
+  const { sessionResult, requirementsResult, scopeResult, saveScopeResult, clearScopeResult } =
+    useClassificationSession();
+
+  const [status, setStatus] = useState('idle');
+  const [error, setError] = useState(null);
+  const activeControllerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (activeControllerRef.current) {
+        activeControllerRef.current.abort();
+      }
+    };
+  }, []);
+
+  const handleContinueToScope = useCallback(async () => {
+    if (status === 'loading') return;
+
+    const projectDescription = sessionResult?.projectDescription || '';
+    const requirements = requirementsResult?.requirements;
+    if (!projectDescription.trim() || !requirements) {
+      setError({
+        code: 'MISSING_CONTEXT',
+        message: 'Previous project input or requirements are unavailable. Return to run again.',
+      });
+      setStatus('error');
+      return;
+    }
+
+    if (activeControllerRef.current) {
+      activeControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+
+    clearScopeResult();
+    setStatus('loading');
+    setError(null);
+
+    try {
+      const response = await analyzeScope({
+        projectName: sessionResult?.projectName || projectName || '',
+        projectDescription,
+        classification: sessionResult?.classification || null,
+        requirements,
+        ambiguityAnalysis,
+        signal: controller.signal,
+      });
+
+      if (activeControllerRef.current !== controller) return;
+
+      if (!response.data?.scopeAnalysis) {
+        throw { code: 'AI_INVALID_RESPONSE' };
+      }
+
+      saveScopeResult({
+        scopeAnalysis: response.data.scopeAnalysis,
+        projectName: sessionResult?.projectName || projectName || '',
+      });
+
+      setStatus('idle');
+      setError(null);
+      navigate('/workspace/scope');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      if (activeControllerRef.current !== controller) return;
+      setError(formatAnalysisError(err));
+      setStatus('error');
+    } finally {
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null;
+      }
+    }
+  }, [
+    ambiguityAnalysis,
+    clearScopeResult,
+    navigate,
+    projectName,
+    requirementsResult?.requirements,
+    saveScopeResult,
+    sessionResult,
+    status,
+  ]);
+
   if (!ambiguityAnalysis) return null;
+  const isGenerating = status === 'loading';
 
   const {
     ambiguities = [],
@@ -266,19 +357,46 @@ export function AmbiguityReport({ ambiguityAnalysis, projectName }) {
         </CollapsibleSection>
       </div>
 
+      {status === 'error' && error && (
+        <ErrorState
+          code={error.code}
+          message={error.message}
+          actionLabel="Retry"
+          onAction={handleContinueToScope}
+        />
+      )}
+
       {/* Footer Navigation */}
       <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          to="/workspace/requirements"
-          className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
-        >
-          Back to Requirement Analysis
-        </Link>
+        <div className="flex items-center gap-3">
+          {isGenerating ? (
+            <LoadingState label="Generating scope & deliverables…" />
+          ) : (
+            <Link
+              to="/workspace/requirements"
+              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+            >
+              Back to Requirement Analysis
+            </Link>
+          )}
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Badge tone="planned">Coming in Phase 6</Badge>
-          <Button type="button" variant="primary" disabled aria-disabled="true">
-            Continue to Project Scope and Deliverables
+        <div className="flex flex-wrap items-center gap-2">
+          {scopeResult && !isGenerating && (
+            <Link
+              to="/workspace/scope"
+              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              View Previous Report
+            </Link>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleContinueToScope}
+            disabled={isGenerating}
+          >
+            {isGenerating ? 'Generating…' : 'Continue to Project Scope and Deliverables'}
           </Button>
         </div>
       </footer>
