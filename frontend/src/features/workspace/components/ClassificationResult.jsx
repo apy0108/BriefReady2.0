@@ -1,21 +1,18 @@
+import { Link } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
-import { Card, CardBody, CardHeader } from '../../../components/ui/Card.jsx';
+import { Button } from '../../../components/ui/Button.jsx';
 
-function getConfidencePresentation(confidence) {
-  const pct = Math.round(confidence * 100);
-  if (confidence >= 0.75) {
-    return { label: `${pct}% confidence`, tone: 'active' };
-  }
-  if (confidence >= 0.45) {
-    return { label: `${pct}% confidence`, tone: 'warn' };
-  }
-  return { label: `${pct}% confidence (low)`, tone: 'error' };
+function getConfidenceTone(confidence) {
+  if (confidence >= 0.75) return 'active';
+  if (confidence >= 0.45) return 'warn';
+  return 'error';
 }
 
 export function ClassificationResult({ classification, projectName }) {
   if (!classification) return null;
 
-  const confidenceBadge = getConfidencePresentation(classification.confidence);
+  const pct = Math.round(classification.confidence * 100);
+  const confidenceTone = getConfidenceTone(classification.confidence);
   const platforms = Array.isArray(classification.platform) ? classification.platform : [];
   const evidence = Array.isArray(classification.evidence) ? classification.evidence : [];
   const uncertainties = Array.isArray(classification.uncertainties)
@@ -23,85 +20,162 @@ export function ClassificationResult({ classification, projectName }) {
     : [];
 
   return (
-    <section aria-labelledby="classification-heading">
-      <Card>
-        <CardHeader className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
-              Project Classification
-            </p>
-            <h2 id="classification-heading" className="text-lg font-semibold text-slate-900">
+    <article className="mx-auto max-w-3xl space-y-8">
+      {/* Report Header */}
+      <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+            Project Classification
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+            {projectName || 'Untitled Project'}
+          </h1>
+        </div>
+
+        <Link
+          to="/workspace"
+          className="inline-flex shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+        >
+          ← Back to Project Input
+        </Link>
+      </header>
+
+      {/* Primary Classification */}
+      <section aria-labelledby="primary-classification-heading" className="space-y-4">
+        <h2
+          id="primary-classification-heading"
+          className="text-xs font-semibold tracking-wide text-slate-500 uppercase"
+        >
+          Primary Classification
+        </h2>
+
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-5 rounded-lg border border-slate-200 bg-white p-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt className="text-xs text-slate-500">Primary category</dt>
+            <dd className="mt-1 text-base font-semibold text-slate-900">
               {classification.primaryCategory}
-              {classification.secondaryCategory && (
-                <span className="font-normal text-slate-500">
-                  {' '}
-                  · {classification.secondaryCategory}
-                </span>
-              )}
-            </h2>
-            {projectName && <p className="text-xs text-slate-500">{projectName}</p>}
+            </dd>
           </div>
 
-          <Badge tone={confidenceBadge.tone}>{confidenceBadge.label}</Badge>
-        </CardHeader>
-
-        <CardBody className="space-y-5 p-6">
-          <dl className="grid grid-cols-1 gap-4 border-b border-slate-100 pb-5 sm:grid-cols-2">
+          {classification.secondaryCategory && (
             <div>
-              <dt className="text-xs font-medium text-slate-500">Project type</dt>
-              <dd className="mt-1 text-sm font-medium text-slate-900">
-                {classification.projectType}
+              <dt className="text-xs text-slate-500">Secondary category</dt>
+              <dd className="mt-1 text-base font-medium text-slate-800">
+                {classification.secondaryCategory}
               </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-slate-500">Platform</dt>
-              <dd className="mt-1 flex flex-wrap gap-1.5">
-                {platforms.map((item) => (
-                  <Badge key={item} tone="neutral">
-                    {item}
-                  </Badge>
-                ))}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-xs font-medium text-slate-500">Summary</h3>
-              <p className="mt-1 text-sm leading-6 text-slate-800">{classification.summary}</p>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-medium text-slate-500">Main purpose</h3>
-              <p className="mt-1 text-sm leading-6 text-slate-800">{classification.mainPurpose}</p>
-            </div>
-          </div>
-
-          {evidence.length > 0 && (
-            <div className="border-t border-slate-100 pt-4">
-              <h3 className="text-xs font-medium text-slate-500">Evidence from description</h3>
-              <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-700">
-                {evidence.map((item, idx) => (
-                  <li key={`${idx}-${item.slice(0, 24)}`}>{item}</li>
-                ))}
-              </ul>
             </div>
           )}
 
-          {uncertainties.length > 0 && (
-            <div className="rounded-md border border-amber-200 bg-amber-50/70 px-4 py-3">
-              <h3 className="text-xs font-semibold text-amber-900">
-                Uncertainties / insufficient information
-              </h3>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-5 text-amber-900">
-                {uncertainties.map((item, idx) => (
-                  <li key={`${idx}-${item.slice(0, 24)}`}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </CardBody>
-      </Card>
-    </section>
+          <div>
+            <dt className="text-xs text-slate-500">Project type</dt>
+            <dd className="mt-1 text-sm font-medium text-slate-900">
+              {classification.projectType}
+            </dd>
+          </div>
+
+          <div>
+            <dt className="text-xs text-slate-500">Platform</dt>
+            <dd className="mt-1.5 flex flex-wrap gap-1.5">
+              {platforms.map((item) => (
+                <Badge key={item} tone="neutral">
+                  {item}
+                </Badge>
+              ))}
+            </dd>
+          </div>
+
+          <div>
+            <dt className="text-xs text-slate-500">Confidence</dt>
+            <dd className="mt-1.5">
+              <Badge tone={confidenceTone}>{pct}%</Badge>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* Project Overview */}
+      <section
+        aria-labelledby="project-overview-heading"
+        className="space-y-5 border-t border-slate-200 pt-7"
+      >
+        <h2
+          id="project-overview-heading"
+          className="text-xs font-semibold tracking-wide text-slate-500 uppercase"
+        >
+          Project Overview
+        </h2>
+
+        <div className="space-y-5">
+          <div>
+            <h3 className="text-xs font-medium text-slate-500">Summary</h3>
+            <p className="mt-1.5 text-sm leading-6 text-slate-800">{classification.summary}</p>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-medium text-slate-500">Main purpose</h3>
+            <p className="mt-1.5 text-sm leading-6 text-slate-800">{classification.mainPurpose}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* Classification Evidence */}
+      {evidence.length > 0 && (
+        <section
+          aria-labelledby="classification-evidence-heading"
+          className="space-y-3 border-t border-slate-200 pt-7"
+        >
+          <h2
+            id="classification-evidence-heading"
+            className="text-xs font-semibold tracking-wide text-slate-500 uppercase"
+          >
+            Classification Evidence
+          </h2>
+          <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-slate-700">
+            {evidence.map((item, idx) => (
+              <li key={`${idx}-${item.slice(0, 24)}`}>{item}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Classification Uncertainties */}
+      {uncertainties.length > 0 && (
+        <section
+          aria-labelledby="classification-uncertainty-heading"
+          className="space-y-3 border-t border-slate-200 pt-7"
+        >
+          <h2
+            id="classification-uncertainty-heading"
+            className="text-xs font-semibold tracking-wide text-slate-500 uppercase"
+          >
+            Uncertainty
+          </h2>
+          <div className="rounded-md border border-amber-200 bg-amber-50/60 px-5 py-4">
+            <ul className="list-disc space-y-1.5 pl-4 text-sm leading-6 text-amber-950">
+              {uncertainties.map((item, idx) => (
+                <li key={`${idx}-${item.slice(0, 24)}`}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {/* Future Workflow Footer */}
+      <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <Link
+          to="/workspace"
+          className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+        >
+          Back to Project Input
+        </Link>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Badge tone="planned">Coming in Phase 4</Badge>
+          <Button type="button" variant="primary" disabled aria-disabled="true">
+            Continue to Requirement Analysis
+          </Button>
+        </div>
+      </footer>
+    </article>
   );
 }

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { classifyProject, formatAnalysisError } from '../../../services/analysisApiBoundary.js';
+import { useClassificationSession } from '../context/ClassificationContext.jsx';
 import {
   validatePdfFile,
   validateProjectDescription,
@@ -9,15 +11,16 @@ import {
 } from '../utils/projectInputValidator.js';
 
 export function useProjectWorkspace() {
+  const navigate = useNavigate();
+  const { saveClassificationResult, clearClassificationResult } = useClassificationSession();
+
   const [projectName, setProjectNameState] = useState('');
   const [projectDomain, setProjectDomainState] = useState('');
   const [description, setDescriptionState] = useState('');
   const [pdfFile, setPdfFile] = useState(null);
   const [errors, setErrors] = useState({});
 
-  const [analysisStatus, setAnalysisStatus] = useState('idle'); // idle | loading | success | error
-  const [classification, setClassification] = useState(null);
-  const [analyzedProjectName, setAnalyzedProjectName] = useState('');
+  const [analysisStatus, setAnalysisStatus] = useState('idle'); // idle | loading | error
   const [analysisError, setAnalysisError] = useState(null);
 
   const activeControllerRef = useRef(null);
@@ -140,6 +143,9 @@ export function useProjectWorkspace() {
     }
 
     abortActiveRequest();
+    // Clear any prior result so a failed or new submission never displays stale output.
+    clearClassificationResult();
+
     const controller = new AbortController();
     activeControllerRef.current = controller;
 
@@ -157,10 +163,19 @@ export function useProjectWorkspace() {
         return;
       }
 
-      setClassification(response.data?.classification || null);
-      setAnalyzedProjectName(projectName.trim());
-      setAnalysisStatus('success');
+      const result = response.data?.classification;
+      if (!result) {
+        throw { code: 'AI_INVALID_RESPONSE' };
+      }
+
+      saveClassificationResult({
+        classification: result,
+        projectName,
+      });
+
+      setAnalysisStatus('idle');
       setAnalysisError(null);
+      navigate('/workspace/classification');
     } catch (error) {
       if (error?.name === 'AbortError') {
         return;
@@ -168,7 +183,6 @@ export function useProjectWorkspace() {
       if (activeControllerRef.current !== controller) {
         return;
       }
-      setClassification(null);
       setAnalysisError(formatAnalysisError(error));
       setAnalysisStatus('error');
     } finally {
@@ -176,20 +190,28 @@ export function useProjectWorkspace() {
         activeControllerRef.current = null;
       }
     }
-  }, [abortActiveRequest, analysisStatus, description, pdfFile, projectName]);
+  }, [
+    abortActiveRequest,
+    analysisStatus,
+    clearClassificationResult,
+    description,
+    navigate,
+    pdfFile,
+    projectName,
+    saveClassificationResult,
+  ]);
 
   const handleResetAll = useCallback(() => {
     abortActiveRequest();
+    clearClassificationResult();
     setProjectNameState('');
     setProjectDomainState('');
     setDescriptionState('');
     setPdfFile(null);
     setErrors({});
     setAnalysisStatus('idle');
-    setClassification(null);
-    setAnalyzedProjectName('');
     setAnalysisError(null);
-  }, [abortActiveRequest]);
+  }, [abortActiveRequest, clearClassificationResult]);
 
   const hasContent = Boolean(
     projectName.trim() || projectDomain.trim() || description.trim() || pdfFile
@@ -203,8 +225,6 @@ export function useProjectWorkspace() {
     errors,
     hasContent,
     analysisStatus,
-    classification,
-    analyzedProjectName,
     analysisError,
     setProjectName,
     setProjectDomain,

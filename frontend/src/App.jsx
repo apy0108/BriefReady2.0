@@ -1,12 +1,14 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { LoadingState } from './components/ui/LoadingState.jsx';
+import { ClassificationProvider } from './features/workspace/context/ClassificationContext.jsx';
 import { AppLayout } from './layouts/AppLayout.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 
 // Lazy-load secondary routes so Mermaid.js and workspace code stay out of the initial bundle.
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage.jsx'));
+const ClassificationPage = lazy(() => import('./pages/ClassificationPage.jsx'));
 const ArchitecturePage = lazy(() => import('./pages/ArchitecturePage.jsx'));
 const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 
@@ -21,36 +23,50 @@ function RouteLoadingFallback({ label }) {
 export function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<HomePage />} />
-          <Route
-            path="workspace"
-            element={
-              <Suspense fallback={<RouteLoadingFallback label="Loading project workspace…" />}>
-                <WorkspacePage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="architecture"
-            element={
-              <Suspense fallback={<RouteLoadingFallback label="Loading architecture workspace…" />}>
-                <ArchitecturePage />
-              </Suspense>
-            }
-          />
-          <Route
-            path="about"
-            element={
-              <Suspense fallback={<RouteLoadingFallback label="Loading page…" />}>
-                <AboutPage />
-              </Suspense>
-            }
-          />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
+      <ClassificationProvider>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<HomePage />} />
+            <Route
+              path="workspace"
+              element={
+                <Suspense fallback={<RouteLoadingFallback label="Loading project workspace…" />}>
+                  <WorkspacePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="workspace/classification"
+              element={
+                <Suspense
+                  fallback={<RouteLoadingFallback label="Loading classification report…" />}
+                >
+                  <ClassificationPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="architecture"
+              element={
+                <Suspense
+                  fallback={<RouteLoadingFallback label="Loading architecture workspace…" />}
+                >
+                  <ArchitecturePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="about"
+              element={
+                <Suspense fallback={<RouteLoadingFallback label="Loading page…" />}>
+                  <AboutPage />
+                </Suspense>
+              }
+            />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </ClassificationProvider>
     </BrowserRouter>
   );
 }

@@ -8,7 +8,6 @@ import { LoadingState } from '../../../components/ui/LoadingState.jsx';
 import { Textarea } from '../../../components/ui/Textarea.jsx';
 import { useProjectWorkspace } from '../hooks/useProjectWorkspace.js';
 import { PROJECT_INPUT_LIMITS } from '../utils/projectInputValidator.js';
-import { ClassificationResult } from './ClassificationResult.jsx';
 
 export function ProjectWorkspace() {
   const workspace = useProjectWorkspace();
@@ -24,7 +23,7 @@ export function ProjectWorkspace() {
       <header className="space-y-1.5">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Project Workspace</h1>
         <p className="text-sm text-slate-600">
-          Describe your project request to generate a structured classification.
+          Describe your project request to generate a structured classification report.
         </p>
       </header>
 
@@ -80,7 +79,7 @@ export function ProjectWorkspace() {
                 <p className="text-xs text-slate-500">
                   {workspace.pdfFile
                     ? 'PDF text extraction will be added in a later phase; analysis uses the description above.'
-                    : 'Powered by your configured backend Gemini model.'}
+                    : 'Results open on the classification report page.'}
                 </p>
               )}
             </div>
@@ -105,13 +104,6 @@ export function ProjectWorkspace() {
           message={workspace.analysisError.message}
           actionLabel="Retry"
           onAction={workspace.handleAnalyseProject}
-        />
-      )}
-
-      {workspace.analysisStatus === 'success' && workspace.classification && (
-        <ClassificationResult
-          classification={workspace.classification}
-          projectName={workspace.analyzedProjectName}
         />
       )}
 
