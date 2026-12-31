@@ -1,16 +1,19 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { LoadingState } from './components/ui/LoadingState.jsx';
 import { AppLayout } from './layouts/AppLayout.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 
-// Lazy-load the Architecture workspace so Mermaid.js stays out of the initial bundle.
+// Lazy-load secondary routes so Mermaid.js and workspace code stay out of the initial bundle.
+const WorkspacePage = lazy(() => import('./pages/WorkspacePage.jsx'));
 const ArchitecturePage = lazy(() => import('./pages/ArchitecturePage.jsx'));
+const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 
-function RouteLoadingFallback() {
+function RouteLoadingFallback({ label }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-6 text-xs text-slate-600">
-      Loading architecture workspace…
+    <div className="rounded-lg border border-slate-200 bg-white p-6">
+      <LoadingState label={label} />
     </div>
   );
 }
@@ -22,10 +25,26 @@ export function App() {
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route
+            path="workspace"
+            element={
+              <Suspense fallback={<RouteLoadingFallback label="Loading project workspace…" />}>
+                <WorkspacePage />
+              </Suspense>
+            }
+          />
+          <Route
             path="architecture"
             element={
-              <Suspense fallback={<RouteLoadingFallback />}>
+              <Suspense fallback={<RouteLoadingFallback label="Loading architecture workspace…" />}>
                 <ArchitecturePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="about"
+            element={
+              <Suspense fallback={<RouteLoadingFallback label="Loading page…" />}>
+                <AboutPage />
               </Suspense>
             }
           />

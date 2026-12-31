@@ -22,8 +22,21 @@ export class ApiError extends Error {
  *
  * Measures client round-trip latency so performance stays observable.
  */
+function createRequestId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return null;
+}
+
 export async function apiRequest(path, options = {}) {
-  const { signal: externalSignal, timeoutMs = config.requestTimeoutMs, headers, ...rest } = options;
+  const {
+    signal: externalSignal,
+    timeoutMs = config.requestTimeoutMs,
+    requestId = createRequestId(),
+    headers,
+    ...rest
+  } = options;
   const controller = new AbortController();
   let timedOut = false;
 
@@ -43,34 +56,41 @@ export async function apiRequest(path, options = {}) {
 
   const startedAt = performance.now();
   const url = `${config.apiBaseUrl}${path}`;
+  const requestHeaders = {
+    Accept: 'application/json',
+    ...(requestId ? { 'X-Request-Id': requestId } : {}),
+    ...headers,
+  };
 
   try {
     const response = await fetch(url, {
       ...rest,
       signal: controller.signal,
-      headers: {
-        Accept: 'application/json',
-        ...headers,
-      },
+      headers: requestHeaders,
     });
 
     const elapsedMs = Math.round((performance.now() - startedAt) * 100) / 100;
     const contentType = response.headers.get('content-type') || '';
     const isJson = contentType.includes('application/json');
     const payload = isJson ? await response.json() : null;
+    const responseRequestId =
+      payload?.meta?.requestId || response.headers.get('x-request-id') || requestId;
 
     if (!response.ok || !payload?.success) {
       throw new ApiError({
         code: payload?.error?.code || 'HTTP_ERROR',
         message: payload?.error?.message || `Unexpected response (${response.status})`,
         status: response.status,
-        requestId: payload?.meta?.requestId || null,
+        requestId: responseRequestId,
       });
     }
 
     return {
       data: payload.data,
-      meta: payload.meta || {},
+      meta: {
+        ...payload.meta,
+        ...(responseRequestId ? { requestId: responseRequestId } : {}),
+      },
       clientDurationMs: elapsedMs,
     };
   } catch (error) {
@@ -85,12 +105,14 @@ export async function apiRequest(path, options = {}) {
         code: 'TIMEOUT',
         message: `Request timed out after ${timeoutMs} ms.`,
         status: 0,
+        requestId,
       });
     }
     throw new ApiError({
       code: 'NETWORK_ERROR',
       message: 'Unable to reach the backend service.',
       status: 0,
+      requestId,
     });
   } finally {
     clearTimeout(timerId);

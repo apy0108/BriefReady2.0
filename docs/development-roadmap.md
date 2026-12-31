@@ -5,7 +5,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | Phase | Title | Status |
 | --- | --- | --- |
 | Phase 1 | Project Foundation, Architecture, and Development Environment | Complete |
-| Phase 2 | Architecture Diagram Generation (Mermaid.js) | Complete (awaiting review) |
+| Phase 2A | Architecture Diagram Generation (Mermaid.js) | Complete |
+| Phase 2B | Complete Frontend Development & Core UI Integration | Complete (awaiting review) |
 | Phase 3 | Core Gemini Integration and Project Classification | Planned |
 | Phase 4 | Requirement Analysis | Planned |
 | Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Planned |
@@ -27,12 +28,20 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - Cloudflare Workers backend with `wrangler.jsonc`, routing, CORS, request IDs, structured JSON logging, centralised error handling, payload limits, and `GET /api/health`.
 - Architecture, API contract, and roadmap documentation.
 
-### Phase 2 — Architecture Diagram Generation (Current)
+### Phase 2A — Architecture Diagram Generation
 - Lazy-loaded `/architecture` workspace and Mermaid.js rendering service (`securityLevel: 'strict'`, `htmlLabels: false`).
 - Support for 5 diagram types (System, Component, Database ER, Data Flow, Deployment) with 5 explicit renderer test fixtures.
 - Lightweight editable Mermaid editor with debounce, cancellation, reset, and LRU render cache.
 - Pre-render validation, DOMParser SVG sanitization, React error boundary, zoom/pan preview, and SVG/PNG/source export.
-- Unit tests (`npm run test:unit`) and [architecture-diagrams.md](architecture-diagrams.md).
+- Unit tests and [architecture-diagrams.md](architecture-diagrams.md).
+
+### Phase 2B — Complete Frontend Development & Core UI Integration (Current)
+- Professional SaaS homepage (`/`) with Hero, How It Works, Feature Overview, and live backend health check.
+- Responsive desktop & mobile navigation shell (`Home`, `Project Workspace`, `Architecture`, `About`).
+- Lazy-loaded `/workspace` with project metadata, validated description textarea, local PDF file picker/drag-and-drop (no fake upload or extraction), and transparently disabled **Analyse Project** action.
+- Reusable UI primitives under `frontend/src/components/ui/` and single `apiClient.js` extended with `X-Request-Id` propagation plus `analysisApiBoundary.js`.
+- Preserved Phase 2A `frontend/src/features/architecture/` implementation untouched.
+- Unit tests for project/PDF input validation (`npm run test:unit`).
 
 ### Phase 3 — Core Gemini Integration and Project Classification
 - Real Google Gemini API client using `GEMINI_API_KEY` and configurable `GEMINI_MODEL`.

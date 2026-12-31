@@ -91,7 +91,29 @@ flowchart TD
   Plan --> Report["Structured Editable Report (Phase 13)"]
 ```
 
-## Architecture Diagram Module (Phase 2)
+## Frontend Routes & Component Organisation (Phase 2B)
+
+| Route | Loading Strategy | Responsibility |
+| --- | --- | --- |
+| `/` (`HomePage`) | Eager | Hero, How It Works, Feature Overview (accurately badged Active vs Planned), and `/api/health` card |
+| `/workspace` (`WorkspacePage`) | `React.lazy` | Project metadata/description input, local PDF file selection & validation, gated **Analyse Project** button |
+| `/architecture` (`ArchitecturePage`) | `React.lazy` | Wraps existing `ArchitectureWorkspace` (Phase 2A) unchanged, plus back-link to `/workspace` |
+| `/about` (`AboutPage`) | `React.lazy` | Target users, engineering principles, and delivery phase summary |
+
+Component layers:
+
+- **`frontend/src/components/ui/`:** Minimal reusable primitives (`Button`, `Badge`, `Card`, `Input`, `Textarea`, `Modal`, `Tooltip`, `LoadingState`, `ErrorState`, `EmptyState`, `FileUpload`).
+- **`frontend/src/features/architecture/`:** Self-contained Phase 2A Mermaid.js module (preserved untouched).
+- **`frontend/src/features/workspace/`:** Project brief input validation (`projectInputValidator.js`), state hook (`useProjectWorkspace.js`), and `ProjectWorkspace.jsx`.
+- **`frontend/src/services/apiClient.js`:** Single shared fetch wrapper with timeout, `AbortController`, client latency measurement, and `X-Request-Id` generation/propagation.
+- **`frontend/src/services/analysisApiBoundary.js`:** Phase 3+ service boundary throwing `501 NOT_IMPLEMENTED` — never calls non-existent endpoints or returns fabricated AI results.
+
+Known Phase 2B limitations:
+
+- PDF selection validates extension/MIME and size (`<= 10 MB`) locally only; no upload or text extraction happens until Phase 11.
+- The **Analyse Project** action stays disabled until real Gemini API integration is implemented in Phase 3.
+
+## Architecture Diagram Module (Phase 2A)
 
 Client-side diagram rendering lives under `frontend/src/features/architecture/` and is mounted on a lazy-loaded `/architecture` route (`React.lazy` + `Suspense`). See [architecture-diagrams.md](architecture-diagrams.md) for full details on:
 

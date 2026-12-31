@@ -4,7 +4,7 @@ BriefReady 2.0 is an AI-powered project requirement analysis and planning platfo
 
 **Target users:** freelance developers, freelance designers, small development teams, small digital agencies, and independent consultants.
 
-> **Status:** Phase 2 complete (foundation + client-side Mermaid.js architecture diagram workspace). AI analysis endpoints (Gemini), PDF processing, and orchestration are scheduled for Phase 3+.
+> **Status:** Phase 2B complete (homepage, reusable UI components, project input workspace with local PDF validation, About page, and client-side Mermaid.js Architecture Workspace). AI analysis endpoints (Gemini), PDF text extraction, and orchestration are scheduled for Phase 3+.
 
 ## Planned Capabilities
 
@@ -81,6 +81,15 @@ Copy `frontend/.env.example` to `frontend/.env` only if you need to override `VI
 
 Never store secrets in `VITE_*` variables because Vite embeds them in client bundles.
 
+## Frontend Routes
+
+| Route | Loaded | Purpose |
+| --- | --- | --- |
+| `/` | Eager | Professional SaaS homepage, workflow overview, feature status, and live `/api/health` check |
+| `/workspace` | Lazy | Project input panel (metadata, description validation, local PDF picker/dropzone) and gated Phase 3+ analysis action |
+| `/architecture` | Lazy | Client-side Mermaid.js Architecture Diagram Workspace (render, edit, validate, sanitize, zoom/pan, SVG/PNG export) |
+| `/about` | Lazy | Product overview, engineering principles, and delivery phase status |
+
 ## Development Commands
 
 Run from the repository root:
@@ -118,10 +127,15 @@ briefready2.0/
 │   │   └── favicon.svg
 │   ├── src/
 │   │   ├── components/
+│   │   │   ├── ui/               # Reusable Button, Badge, Card, Input, Textarea, Modal, Tooltip, FileUpload, states
+│   │   │   └── StatusBadge.jsx
+│   │   ├── features/
+│   │   │   ├── architecture/     # Phase 2A Mermaid.js workspace (lazy-loaded)
+│   │   │   └── workspace/        # Phase 2B project input panel & validation (lazy-loaded)
 │   │   ├── hooks/
 │   │   ├── layouts/
-│   │   ├── pages/
-│   │   ├── services/
+│   │   ├── pages/                # HomePage, WorkspacePage, ArchitecturePage, AboutPage, NotFoundPage
+│   │   ├── services/             # apiClient.js (with X-Request-Id), analysisApiBoundary.js
 │   │   ├── styles/
 │   │   ├── utils/
 │   │   ├── App.jsx
