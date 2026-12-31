@@ -24,6 +24,8 @@ export function classifyProject({ projectName = '', projectDescription, signal }
 const ERROR_GUIDANCE = Object.freeze({
   CONFIGURATION_ERROR:
     'The AI service is not configured on the server yet. Set GEMINI_API_KEY and GEMINI_MODEL on the backend.',
+  AI_MODEL_NOT_FOUND:
+    'The configured Gemini model was not found. Verify GEMINI_MODEL on the backend (e.g., gemini-3.5-flash-lite).',
   AI_AUTH_ERROR:
     'The server could not authenticate with the AI provider. Check backend API key settings.',
   AI_QUOTA_EXCEEDED: 'The AI provider quota is currently exhausted. Try again later.',

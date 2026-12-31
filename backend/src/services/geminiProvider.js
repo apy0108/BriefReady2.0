@@ -68,7 +68,7 @@ function mapProviderError(status, rawBodyText = '') {
 
   if (status === 404) {
     return new AppError(
-      ErrorCodes.CONFIGURATION_ERROR,
+      ErrorCodes.AI_MODEL_NOT_FOUND,
       'Configured Gemini model was not found. Verify GEMINI_MODEL.',
       502
     );

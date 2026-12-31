@@ -262,6 +262,27 @@ describe('geminiProvider request & error handling', () => {
     );
   });
 
+  it('maps HTTP 404 to AI_MODEL_NOT_FOUND without retrying', async () => {
+    let calls = 0;
+    const fakeFetch = async () => {
+      calls += 1;
+      return new Response('Model not found', { status: 404 });
+    };
+
+    await assert.rejects(
+      () =>
+        generateStructuredJson({
+          geminiConfig: baseConfig,
+          systemInstruction: 'Classify strictly.',
+          input: 'Build a cake shop website.',
+          schema: CLASSIFICATION_RESPONSE_SCHEMA,
+          fetchImpl: fakeFetch,
+        }),
+      { code: 'AI_MODEL_NOT_FOUND', status: 502 }
+    );
+    assert.equal(calls, 1);
+  });
+
   it('rejects malformed JSON output from Gemini', async () => {
     const fakeFetch = async () =>
       new Response(
