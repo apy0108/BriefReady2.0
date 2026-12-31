@@ -1,7 +1,12 @@
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { CollapsibleSection } from '../../../components/ui/CollapsibleSection.jsx';
+import { ErrorState } from '../../../components/ui/ErrorState.jsx';
+import { LoadingState } from '../../../components/ui/LoadingState.jsx';
+import { recommendTechnology, formatAnalysisError } from '../../../services/analysisApiBoundary.js';
+import { useClassificationSession } from '../context/ClassificationContext.jsx';
 
 function getStatusTone(status) {
   if (status === 'Confirmed') return 'active';
@@ -33,7 +38,101 @@ function RefTags({ ids, label = 'Related' }) {
 }
 
 export function ScopeReport({ scopeAnalysis, projectName }) {
+  const navigate = useNavigate();
+  const {
+    sessionResult,
+    requirementsResult,
+    ambiguityResult,
+    technologyResult,
+    saveTechnologyResult,
+    clearTechnologyResult,
+  } = useClassificationSession();
+
+  const [status, setStatus] = useState('idle');
+  const [error, setError] = useState(null);
+  const activeControllerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (activeControllerRef.current) {
+        activeControllerRef.current.abort();
+      }
+    };
+  }, []);
+
+  const handleContinueToTechnology = useCallback(async () => {
+    if (status === 'loading') return;
+
+    const projectDescription = sessionResult?.projectDescription || '';
+    if (!projectDescription.trim()) {
+      setError({
+        code: 'MISSING_CONTEXT',
+        message:
+          'Original project description is unavailable. Return to Project Input to run again.',
+      });
+      setStatus('error');
+      return;
+    }
+
+    if (activeControllerRef.current) {
+      activeControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+
+    clearTechnologyResult();
+    setStatus('loading');
+    setError(null);
+
+    try {
+      const response = await recommendTechnology({
+        projectName: sessionResult?.projectName || projectName || '',
+        projectDescription,
+        classification: sessionResult?.classification || null,
+        requirements: requirementsResult?.requirements || null,
+        ambiguityAnalysis: ambiguityResult?.ambiguityAnalysis || null,
+        scopeAnalysis,
+        signal: controller.signal,
+      });
+
+      if (activeControllerRef.current !== controller) return;
+
+      if (!response.data?.technologyAnalysis) {
+        throw { code: 'AI_INVALID_RESPONSE' };
+      }
+
+      saveTechnologyResult({
+        technologyAnalysis: response.data.technologyAnalysis,
+        projectName: sessionResult?.projectName || projectName || '',
+      });
+
+      setStatus('idle');
+      setError(null);
+      navigate('/workspace/technology');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      if (activeControllerRef.current !== controller) return;
+      setError(formatAnalysisError(err));
+      setStatus('error');
+    } finally {
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null;
+      }
+    }
+  }, [
+    ambiguityResult?.ambiguityAnalysis,
+    clearTechnologyResult,
+    navigate,
+    projectName,
+    requirementsResult?.requirements,
+    saveTechnologyResult,
+    scopeAnalysis,
+    sessionResult,
+    status,
+  ]);
+
   if (!scopeAnalysis) return null;
+  const isGenerating = status === 'loading';
 
   const {
     projectObjectives = [],
@@ -339,19 +438,46 @@ export function ScopeReport({ scopeAnalysis, projectName }) {
         </CollapsibleSection>
       </div>
 
+      {status === 'error' && error && (
+        <ErrorState
+          code={error.code}
+          message={error.message}
+          actionLabel="Retry"
+          onAction={handleContinueToTechnology}
+        />
+      )}
+
       {/* Footer Navigation */}
       <footer className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <Link
-          to="/workspace/ambiguities"
-          className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
-        >
-          Back to Ambiguity Analysis
-        </Link>
+        <div className="flex items-center gap-3">
+          {isGenerating ? (
+            <LoadingState label="Generating technology recommendations…" />
+          ) : (
+            <Link
+              to="/workspace/ambiguities"
+              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+            >
+              Back to Ambiguity Analysis
+            </Link>
+          )}
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Badge tone="planned">Coming in Phase 7</Badge>
-          <Button type="button" variant="primary" disabled aria-disabled="true">
-            Continue to Technology Recommendations
+        <div className="flex flex-wrap items-center gap-2">
+          {technologyResult && !isGenerating && (
+            <Link
+              to="/workspace/technology"
+              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              View Previous Report
+            </Link>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleContinueToTechnology}
+            disabled={isGenerating}
+          >
+            {isGenerating ? 'Analysing…' : 'Continue to Technology Recommendations'}
           </Button>
         </div>
       </footer>

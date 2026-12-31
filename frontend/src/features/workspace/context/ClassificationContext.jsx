@@ -3,18 +3,15 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 const ClassificationContext = createContext(null);
 
 /**
- * Holds classification, requirement analysis, ambiguity analysis, and scope analysis
- * results purely in memory for the current SPA session (no localStorage/sessionStorage, no DB).
- *
- * - Survives navigation across /workspace/* with zero duplicate Gemini API calls.
- * - Clears automatically on page refresh or direct URL access.
- * - Clears downstream results whenever an upstream analysis runs again.
+ * Holds classification, requirements, ambiguity, scope, and technology analysis results
+ * purely in memory for the current SPA session (no localStorage/sessionStorage, no DB).
  */
 export function ClassificationProvider({ children }) {
   const [sessionResult, setSessionResult] = useState(null);
   const [requirementsResult, setRequirementsResult] = useState(null);
   const [ambiguityResult, setAmbiguityResult] = useState(null);
   const [scopeResult, setScopeResult] = useState(null);
+  const [technologyResult, setTechnologyResult] = useState(null);
 
   const saveClassificationResult = useCallback(
     ({ classification, projectName, projectDescription }) => {
@@ -27,6 +24,7 @@ export function ClassificationProvider({ children }) {
       setRequirementsResult(null);
       setAmbiguityResult(null);
       setScopeResult(null);
+      setTechnologyResult(null);
     },
     []
   );
@@ -36,6 +34,7 @@ export function ClassificationProvider({ children }) {
     setRequirementsResult(null);
     setAmbiguityResult(null);
     setScopeResult(null);
+    setTechnologyResult(null);
   }, []);
 
   const saveRequirementsResult = useCallback(({ projectOverview, requirements }) => {
@@ -46,12 +45,14 @@ export function ClassificationProvider({ children }) {
     });
     setAmbiguityResult(null);
     setScopeResult(null);
+    setTechnologyResult(null);
   }, []);
 
   const clearRequirementsResult = useCallback(() => {
     setRequirementsResult(null);
     setAmbiguityResult(null);
     setScopeResult(null);
+    setTechnologyResult(null);
   }, []);
 
   const saveAmbiguityResult = useCallback(({ ambiguityAnalysis, projectName }) => {
@@ -61,11 +62,13 @@ export function ClassificationProvider({ children }) {
       createdAt: new Date().toISOString(),
     });
     setScopeResult(null);
+    setTechnologyResult(null);
   }, []);
 
   const clearAmbiguityResult = useCallback(() => {
     setAmbiguityResult(null);
     setScopeResult(null);
+    setTechnologyResult(null);
   }, []);
 
   const saveScopeResult = useCallback(({ scopeAnalysis, projectName }) => {
@@ -74,10 +77,24 @@ export function ClassificationProvider({ children }) {
       projectName: typeof projectName === 'string' ? projectName.trim() : '',
       createdAt: new Date().toISOString(),
     });
+    setTechnologyResult(null);
   }, []);
 
   const clearScopeResult = useCallback(() => {
     setScopeResult(null);
+    setTechnologyResult(null);
+  }, []);
+
+  const saveTechnologyResult = useCallback(({ technologyAnalysis, projectName }) => {
+    setTechnologyResult({
+      technologyAnalysis,
+      projectName: typeof projectName === 'string' ? projectName.trim() : '',
+      createdAt: new Date().toISOString(),
+    });
+  }, []);
+
+  const clearTechnologyResult = useCallback(() => {
+    setTechnologyResult(null);
   }, []);
 
   const value = useMemo(
@@ -86,6 +103,7 @@ export function ClassificationProvider({ children }) {
       requirementsResult,
       ambiguityResult,
       scopeResult,
+      technologyResult,
       saveClassificationResult,
       clearClassificationResult,
       saveRequirementsResult,
@@ -94,12 +112,15 @@ export function ClassificationProvider({ children }) {
       clearAmbiguityResult,
       saveScopeResult,
       clearScopeResult,
+      saveTechnologyResult,
+      clearTechnologyResult,
     }),
     [
       sessionResult,
       requirementsResult,
       ambiguityResult,
       scopeResult,
+      technologyResult,
       saveClassificationResult,
       clearClassificationResult,
       saveRequirementsResult,
@@ -108,6 +129,8 @@ export function ClassificationProvider({ children }) {
       clearAmbiguityResult,
       saveScopeResult,
       clearScopeResult,
+      saveTechnologyResult,
+      clearTechnologyResult,
     ]
   );
 

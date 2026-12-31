@@ -334,6 +334,41 @@ Converts the original project description, Phase 4 requirements, and Phase 5 fin
 - Every `relatedRequirementIds` entry must match a Phase 4 requirement ID; every `relatedFindingIds` entry must match a Phase 5 `AMB-*` or `MISS-*` ID; every non-null `relatedDeliverableId` must match a returned `DEL-*` ID.
 - Summary counts are computed deterministically server-side.
 
+### `POST /api/recommend-technology` (Phase 7)
+
+Recommends suitable technologies and 1–3 coherent stack options with **Standard** and **Advanced** comparisons, complexity/feasibility scores (`1–10`), deterministically weighted technical suitability scores (`0–100`), preferred stack justification, and optional technologies.
+
+**Request body:** `{ projectName?, projectDescription, classification?, requirements?, ambiguityAnalysis?, scopeAnalysis? }`
+
+**Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "technologyAnalysis": {
+      "projectContext": { "projectCategory": "", "projectType": "", "platform": [] },
+      "technologyRecommendations": [],
+      "stackOptions": [],
+      "standardComparison": [],
+      "advancedComparison": [],
+      "recommendedStack": { "stackId": "STACK-A", "equallySuitableAlternatives": false, "reason": "", "whyOverAlternatives": "", "tradeOffs": [], "assumptions": [], "decisionsRequiringApproval": [] },
+      "optionalTechnologies": [],
+      "summary": {}
+    }
+  },
+  "meta": { "requestId": "...", "durationMs": 0, "model": "gemini-3.5-flash-lite", "providerLatencyMs": 0 }
+}
+```
+
+**Scoring weights (recomputed deterministically server-side from `scoreBreakdown`):**
+- Requirement compatibility: `30%`
+- Implementation feasibility: `25%`
+- Performance & scalability suitability: `15%`
+- Security suitability: `10%`
+- Maintenance & ecosystem: `10%`
+- Operational simplicity: `10%`
+
 ## Guidelines for Future Endpoints
 
 1. Parse JSON request bodies via `readJsonWithLimit(request, config.maxRequestBodyBytes)`.

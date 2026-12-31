@@ -12,6 +12,7 @@ const ClassificationPage = lazy(() => import('./pages/ClassificationPage.jsx'));
 const RequirementsPage = lazy(() => import('./pages/RequirementsPage.jsx'));
 const AmbiguitiesPage = lazy(() => import('./pages/AmbiguitiesPage.jsx'));
 const ScopePage = lazy(() => import('./pages/ScopePage.jsx'));
+const TechnologyPage = lazy(() => import('./pages/TechnologyPage.jsx'));
 const ArchitecturePage = lazy(() => import('./pages/ArchitecturePage.jsx'));
 const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 
@@ -71,6 +72,16 @@ export function App() {
                   fallback={<RouteLoadingFallback label="Loading scope and deliverables…" />}
                 >
                   <ScopePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="workspace/technology"
+              element={
+                <Suspense
+                  fallback={<RouteLoadingFallback label="Loading technology recommendations…" />}
+                >
+                  <TechnologyPage />
                 </Suspense>
               }
             />

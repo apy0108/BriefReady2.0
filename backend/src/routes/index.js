@@ -3,6 +3,7 @@ import { handleAnalyzeAmbiguities } from './analyzeAmbiguities.js';
 import { handleAnalyzeRequirements } from './analyzeRequirements.js';
 import { handleAnalyzeScope } from './analyzeScope.js';
 import { handleClassify } from './classify.js';
+import { handleRecommendTechnology } from './compareTechnologyStacks.js';
 import { handleHealthCheck } from './health.js';
 
 /**
@@ -38,6 +39,12 @@ const ROUTES = new Map([
     '/api/analyze-scope',
     {
       POST: handleAnalyzeScope,
+    },
+  ],
+  [
+    '/api/recommend-technology',
+    {
+      POST: handleRecommendTechnology,
     },
   ],
 ]);

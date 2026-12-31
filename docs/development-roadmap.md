@@ -10,8 +10,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | Phase 3 | Core Gemini Integration and Project Classification | Complete |
 | Phase 4 | Requirement Analysis | Complete |
 | Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Complete |
-| Phase 6 | Project Scope, Deliverables, and Client Questions | Complete (awaiting review) |
-| Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Planned |
+| Phase 6 | Project Scope, Deliverables, and Client Questions | Complete |
+| Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Complete (awaiting review) |
 | Phase 8 | Timeline and Effort Estimation | Planned |
 | Phase 9 | Development Roadmap Generation | Planned |
 | Phase 10 | Risk, Feasibility, Complexity, and Budget Analysis | Planned |
@@ -70,11 +70,11 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - Lazy-loaded `/workspace/scope` report page with compact counts, collapsible sections, and disabled **Continue to Technology Recommendations** (`Coming in Phase 7`).
 - Verified with unit tests and genuine live Gemini Phase 4 → 5 → 6 test cases.
 
-### Phase 7 — Technology Stack Recommendations and Comparison
-- Provide 2–3 suitable stack alternatives ranked on technical feasibility, complexity, scalability, development effort, maintainability, and cost.
-- Clearly identify the recommended option.
-- **Standard comparison:** concise side-by-side matrix.
-- **Advanced comparison:** detailed scoring, justification, and trade-off analysis.
+### Phase 7 — Technology Stack Recommendations and Comparison (Current)
+- Modular `technologySchema.js`, `technologyPrompt.js`, `technologyAdvisor.js`, and `POST /api/recommend-technology` reusing `geminiProvider.js`.
+- Generates 1–3 coherent stack options, **Standard Comparison**, **Advanced Comparison** (only relevant domains), complexity/feasibility scores (`1–10`), deterministically weighted technical suitability (`0–100`), optional technologies, and preferred stack rationale.
+- Lazy-loaded `/workspace/technology` page with disabled **Continue to Timeline and Effort Estimation** (`Coming in Phase 8`).
+- Verified with unit tests and 5 genuine live Gemini test cases (cake shop, educational platform, Android expense tracker, simple portfolio, AI document Q&A).
 
 ### Phase 8 — Timeline and Effort Estimation
 - Generate realistic time ranges with assumptions and effort breakdowns.

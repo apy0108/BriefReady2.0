@@ -4,6 +4,7 @@ const CLASSIFY_TIMEOUT_MS = 35000;
 const REQUIREMENTS_TIMEOUT_MS = 45000;
 const AMBIGUITIES_TIMEOUT_MS = 45000;
 const SCOPE_TIMEOUT_MS = 55000;
+const TECHNOLOGY_TIMEOUT_MS = 65000;
 
 /**
  * Calls the backend project classification endpoint (`POST /api/classify`).
@@ -124,6 +125,44 @@ export function analyzeScope({
         : {}),
       requirements,
       ...(ambiguityAnalysis ? { ambiguityAnalysis } : {}),
+    }),
+  });
+}
+
+/**
+ * Calls the backend technology recommendation & stack comparison endpoint.
+ */
+export function recommendTechnology({
+  projectName = '',
+  projectDescription,
+  classification = null,
+  requirements = null,
+  ambiguityAnalysis = null,
+  scopeAnalysis = null,
+  signal,
+}) {
+  return apiRequest('/api/recommend-technology', {
+    method: 'POST',
+    timeoutMs: TECHNOLOGY_TIMEOUT_MS,
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      projectName: projectName.trim(),
+      projectDescription: projectDescription.trim(),
+      ...(classification
+        ? {
+            classification: {
+              primaryCategory: classification.primaryCategory,
+              projectType: classification.projectType,
+              platform: classification.platform,
+            },
+          }
+        : {}),
+      ...(requirements ? { requirements } : {}),
+      ...(ambiguityAnalysis ? { ambiguityAnalysis } : {}),
+      ...(scopeAnalysis ? { scopeAnalysis } : {}),
     }),
   });
 }

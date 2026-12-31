@@ -122,7 +122,19 @@ AmbiguitiesPage -> analysisApiBoundary.analyzeScope() -> POST /api/analyze-scope
 
 Strict cross-phase reference validation ensures every requirement ID, Phase 5 finding ID (`AMB-*`/`MISS-*`), and deliverable ID (`DEL-*`) in acceptance criteria resolves cleanly. Summary counts are computed server-side.
 
-## AI Integration Boundary (Phase 7+)
+## Technology Recommendations & Stack Comparison (Phase 7)
+
+Reuses the shared `geminiProvider.js`, `flattenRequirements()`, `ClassificationContext.jsx`, and `CollapsibleSection.jsx`:
+
+```text
+ScopePage -> analysisApiBoundary.recommendTechnology() -> POST /api/recommend-technology
+  -> technologyAdvisor.js (technologyPrompt.js + geminiProvider.js + technologySchema.js)
+  -> TechnologyPage (/workspace/technology)
+```
+
+Enforces pragmatic, non-overengineered recommendations (no Redis/Elasticsearch/vector DB/microservices/Kubernetes unless genuinely justified). `technicalSuitabilityScore` (`0–100`) is recomputed deterministically server-side from the weighted `scoreBreakdown` so scores remain consistent across all stack options.
+
+## AI Integration Boundary (Phase 8+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 
