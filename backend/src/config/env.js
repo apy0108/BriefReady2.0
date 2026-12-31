@@ -1,14 +1,28 @@
 import { AppError, ErrorCodes } from '../utils/errors.js';
 
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const DEFAULT_GEMINI_TIMEOUT_MS = 20000;
+const DEFAULT_GEMINI_MAX_RETRIES = 2;
 const VALID_ENVIRONMENTS = new Set(['development', 'staging', 'production', 'test']);
 
-function parsePositiveInt(rawValue, fallback) {
+function parsePositiveInt(rawValue, fallback, { min = 1, max = Number.MAX_SAFE_INTEGER } = {}) {
   if (rawValue === undefined || rawValue === null || rawValue === '') {
     return fallback;
   }
   const parsed = Number.parseInt(String(rawValue), 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+    return fallback;
+  }
+  return parsed;
+}
+
+function parseNonNegativeInt(rawValue, fallback, { max = 5 } = {}) {
+  if (rawValue === undefined || rawValue === null || rawValue === '') {
+    return fallback;
+  }
+  const parsed = Number.parseInt(String(rawValue), 10);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > max) {
     return fallback;
   }
   return parsed;
@@ -26,8 +40,8 @@ function parseOriginList(rawValue) {
 
 /**
  * Validates and normalises Worker environment bindings without exposing secrets.
- * Phase 1 allows GEMINI_API_KEY and GEMINI_MODEL to remain unset; AI endpoints
- * must call getGeminiConfig(env) to fail fast when AI configuration is missing.
+ * Health checks remain operational even when GEMINI_API_KEY is unset; AI endpoints
+ * call getGeminiConfig(env) to fail fast with a clear CONFIGURATION_ERROR.
  */
 export function getRuntimeConfig(env = {}) {
   const rawEnv = typeof env.APP_ENV === 'string' ? env.APP_ENV.trim().toLowerCase() : 'development';
@@ -48,20 +62,59 @@ export function getRuntimeConfig(env = {}) {
 }
 
 /**
- * Validates Gemini credentials strictly at the AI boundary (for Phase 3+).
- * Never hardcodes a model name and never returns secret values in public responses.
+ * Validates Gemini provider settings strictly at the AI boundary.
+ * Never hardcodes a model name in application logic and never exposes secret values.
  */
 export function getGeminiConfig(env = {}) {
   const apiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
   const model = typeof env.GEMINI_MODEL === 'string' ? env.GEMINI_MODEL.trim() : '';
 
-  if (!apiKey || !model) {
+  if (!apiKey) {
     throw new AppError(
       ErrorCodes.CONFIGURATION_ERROR,
-      'Gemini API configuration is incomplete. Set GEMINI_API_KEY and GEMINI_MODEL.',
+      'Gemini API key is not configured on the server. Set GEMINI_API_KEY.',
       500
     );
   }
 
-  return Object.freeze({ apiKey, model });
+  if (!model) {
+    throw new AppError(
+      ErrorCodes.CONFIGURATION_ERROR,
+      'Gemini model is not configured on the server. Set GEMINI_MODEL.',
+      500
+    );
+  }
+
+  const rawBaseUrl =
+    typeof env.GEMINI_API_BASE_URL === 'string' && env.GEMINI_API_BASE_URL.trim()
+      ? env.GEMINI_API_BASE_URL.trim()
+      : DEFAULT_GEMINI_BASE_URL;
+
+  let endpointUrl;
+  try {
+    const parsed = new URL(rawBaseUrl);
+    if (parsed.protocol !== 'https:') {
+      throw new Error('Must use HTTPS');
+    }
+    endpointUrl = parsed.toString();
+  } catch {
+    throw new AppError(
+      ErrorCodes.CONFIGURATION_ERROR,
+      'GEMINI_API_BASE_URL must be a valid HTTPS URL.',
+      500
+    );
+  }
+
+  return Object.freeze({
+    apiKey,
+    model,
+    endpointUrl,
+    timeoutMs: parsePositiveInt(env.GEMINI_TIMEOUT_MS, DEFAULT_GEMINI_TIMEOUT_MS, {
+      min: 1000,
+      max: 60000,
+    }),
+    maxRetries: parseNonNegativeInt(env.GEMINI_MAX_RETRIES, DEFAULT_GEMINI_MAX_RETRIES, {
+      max: 3,
+    }),
+  });
 }

@@ -4,7 +4,11 @@
 # In production, set GEMINI_API_KEY via: npx wrangler secret put GEMINI_API_KEY
 
 GEMINI_API_KEY=
-GEMINI_MODEL=
+GEMINI_MODEL=gemini-3.5-flash-lite
+# Optional override (defaults to https://generativelanguage.googleapis.com/v1beta/interactions)
+# GEMINI_API_BASE_URL=
+GEMINI_TIMEOUT_MS=20000
+GEMINI_MAX_RETRIES=2
 APP_ENV=development
 ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 MAX_REQUEST_BODY_BYTES=1048576

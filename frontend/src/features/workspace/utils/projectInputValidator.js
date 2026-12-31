@@ -1,8 +1,8 @@
 export const PROJECT_INPUT_LIMITS = Object.freeze({
   maxNameChars: 100,
   maxDomainChars: 80,
-  minDescriptionChars: 20,
-  maxDescriptionChars: 20000,
+  minDescriptionChars: 10,
+  maxDescriptionChars: 12000,
   maxPdfBytes: 10 * 1024 * 1024, // 10 MiB
 });
 

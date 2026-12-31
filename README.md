@@ -4,7 +4,7 @@ BriefReady 2.0 is an AI-powered project requirement analysis and planning platfo
 
 **Target users:** freelance developers, freelance designers, small development teams, small digital agencies, and independent consultants.
 
-> **Status:** Phase 2B complete (homepage, reusable UI components, project input workspace with local PDF validation, About page, and client-side Mermaid.js Architecture Workspace). AI analysis endpoints (Gemini), PDF text extraction, and orchestration are scheduled for Phase 3+.
+> **Status:** Phase 3 complete (Gemini API provider integration, `POST /api/classify`, and live project classification UI in `/workspace`). Requirements extraction, ambiguity detection, stack comparison, estimation, and PDF parsing are scheduled for Phase 4+.
 
 ## Planned Capabilities
 
@@ -28,10 +28,9 @@ When complete, BriefReady 2.0 will analyse a project description or PDF document
 | --- | --- |
 | Frontend | React 19, JavaScript, Vite 6, Tailwind CSS 4, React Router 7 |
 | Backend | Cloudflare Workers, JavaScript (zero runtime dependencies) |
+| AI (Phase 3) | Google Gemini Interactions API (configurable via `GEMINI_MODEL`, default `gemini-3.5-flash-lite`) |
 | Diagrams (Phase 2) | Mermaid.js 13 (lazy-loaded, client-side, strict sanitization) |
 | Local Tooling | Wrangler 4, ESLint 9 (flat config), Prettier 3, Node test runner |
-| Future AI (Phase 3+) | Google Gemini API (model configurable via `GEMINI_MODEL`) |
-| Future Validation (Phase 3+) | JSON Schema + Ajv (standalone pre-compiled validators for Workers) |
 | Future PDF Input (Phase 11) | PDF.js or compatible JS extractor |
 | Deployment | Cloudflare Pages (frontend) + Cloudflare Workers (backend) |
 
@@ -67,8 +66,11 @@ Variables:
 
 | Name | Type | Description |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | Secret | Google Gemini API key (unused in Phase 1; set via `wrangler secret put` in production) |
-| `GEMINI_MODEL` | Config | Gemini model identifier (never hardcoded in source) |
+| `GEMINI_API_KEY` | Secret | Google Gemini API key (required for `POST /api/classify`; set via `backend/.dev.vars` locally and `npx wrangler secret put GEMINI_API_KEY` in production) |
+| `GEMINI_MODEL` | Config | Gemini model identifier (never hardcoded in logic; default in `wrangler.jsonc`: `gemini-3.5-flash-lite`) |
+| `GEMINI_API_BASE_URL` | Config | Optional REST endpoint override (defaults to `https://generativelanguage.googleapis.com/v1beta/interactions`) |
+| `GEMINI_TIMEOUT_MS` | Config | Per-attempt request timeout in ms (default `20000`) |
+| `GEMINI_MAX_RETRIES` | Config | Max retries for transient statuses `429/500/502/503/504` (default `2`) |
 | `APP_ENV` | Config | `development`, `staging`, `production`, or `test` |
 | `ALLOWED_ORIGINS` | Config | Comma-separated CORS origin allowlist |
 | `MAX_REQUEST_BODY_BYTES` | Config | Maximum JSON request body size in bytes (default `1048576`) |

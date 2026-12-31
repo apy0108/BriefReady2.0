@@ -42,6 +42,7 @@ export default [
       sourceType: 'module',
       globals: {
         ...globals.serviceworker,
+        AbortController: 'readonly',
       },
     },
     rules: {
@@ -56,6 +57,7 @@ export default [
       sourceType: 'module',
       globals: {
         ...globals.node,
+        ...globals.serviceworker,
       },
     },
   },

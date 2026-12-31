@@ -59,7 +59,29 @@ Invariants:
 - Secrets (`GEMINI_API_KEY`) are never returned in responses, logs, or frontend bundles.
 - Production error responses omit internal stack traces and debug details.
 
-## AI Integration Boundary (Phase 3+)
+## AI Integration Architecture (Phase 3)
+
+All Gemini communication runs exclusively inside the Cloudflare Worker backend:
+
+```text
+React Frontend -> apiClient.js -> POST /api/classify -> projectClassifier.js
+  -> geminiProvider.js -> Google Gemini Interactions API -> classificationSchema.js
+  -> Standard JSON Envelope -> ClassificationResult.jsx
+```
+
+Modules:
+
+- **`backend/src/services/geminiProvider.js`:** Provider-specific client calling `POST https://generativelanguage.googleapis.com/v1beta/interactions` (configurable via `GEMINI_API_BASE_URL`) with header `x-goog-api-key`, `store: false`, `generation_config.max_output_tokens`, and `response_format: { type: 'text', mime_type: 'application/json', schema }`. Omits deprecated sampling parameters (`temperature`, `top_p`, `top_k`) required by Gemini 3.5+. Enforces per-attempt `AbortController` timeouts and bounded retries with exponential backoff + jitter strictly for `429`, `500`, `502`, `503`, and `504`.
+- **`backend/src/validators/classificationSchema.js`:** Defines the allowed categories, the JSON Schema sent to Gemini, and zero-`eval` runtime validation for both incoming requests and Gemini output (rejects incomplete/invalid payloads instead of fabricating defaults).
+- **`backend/src/services/projectClassifier.js`:** Concise, grounded classification prompt builder decoupled from HTTP and Gemini wire details.
+- **`backend/src/routes/classify.js`:** Exposes `POST /api/classify` without logging raw project descriptions or secrets.
+
+### Local Secret Setup & Cloudflare Production Secrets
+
+- **Local development:** copy `backend/.dev.vars.example` to `backend/.dev.vars` and set `GEMINI_API_KEY` (ignored by Git).
+- **Production:** run `npx wrangler secret put GEMINI_API_KEY` inside `backend/` — never place keys in `wrangler.jsonc` or frontend `VITE_*` variables.
+
+## AI Integration Boundary (Phase 4+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 

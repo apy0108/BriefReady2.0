@@ -1,34 +1,47 @@
-import { ApiError } from './apiClient.js';
+import { apiRequest } from './apiClient.js';
+
+const CLASSIFY_TIMEOUT_MS = 35000;
 
 /**
- * Future API integration boundary for project analysis (Phase 3+).
- *
- * Intentionally does NOT call a non-existent backend endpoint and does NOT
- * return mocked/static AI responses.
- *
- * Expected future contract:
- *   POST /api/analyze
- *   Body: {
- *     projectName?: string,
- *     projectDomain?: string,
- *     description: string
- *   }
- *   Response: standard BriefReady JSON envelope ({ success, data, meta }).
- *
- * Note: PDF text extraction is scheduled for Phase 11 (client-side extraction
- * before submitting validated text to the analysis API).
+ * Calls the backend project classification endpoint (`POST /api/classify`).
+ * All Gemini API communication stays exclusively on the Cloudflare Worker backend.
  */
-export const ANALYSIS_API_STATUS = Object.freeze({
-  available: false,
-  reason: 'AI project analysis endpoints are scheduled for Phase 3+ (Gemini API integration).',
-  pdfExtractionAvailable: false,
-  pdfReason: 'Client-side PDF text extraction is scheduled for Phase 11.',
+export function classifyProject({ projectName = '', projectDescription, signal }) {
+  return apiRequest('/api/classify', {
+    method: 'POST',
+    timeoutMs: CLASSIFY_TIMEOUT_MS,
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      projectName: projectName.trim(),
+      projectDescription: projectDescription.trim(),
+    }),
+  });
+}
+
+const ERROR_GUIDANCE = Object.freeze({
+  CONFIGURATION_ERROR:
+    'The AI service is not configured on the server yet. Set GEMINI_API_KEY and GEMINI_MODEL on the backend.',
+  AI_AUTH_ERROR:
+    'The server could not authenticate with the AI provider. Check backend API key settings.',
+  AI_QUOTA_EXCEEDED: 'The AI provider quota is currently exhausted. Try again later.',
+  AI_RATE_LIMIT: 'Too many requests right now. Wait a few seconds and retry.',
+  AI_UNAVAILABLE: 'The AI service is temporarily unavailable. Please retry shortly.',
+  AI_TIMEOUT: 'The request took too long to complete. Please retry.',
+  AI_INVALID_RESPONSE: 'The AI response could not be validated. Please retry.',
+  BACKEND_UNREACHABLE:
+    'The backend server is not running. Start the Worker locally with npm run dev:backend.',
+  NETWORK_ERROR: 'Unable to reach the backend service. Check your connection and retry.',
+  TIMEOUT: 'The request timed out before receiving a response. Please retry.',
 });
 
-export async function submitProjectAnalysis() {
-  throw new ApiError({
-    code: 'NOT_IMPLEMENTED',
-    message: ANALYSIS_API_STATUS.reason,
-    status: 501,
-  });
+export function formatAnalysisError(error) {
+  const code = error?.code || 'INTERNAL_ERROR';
+  return {
+    code,
+    message: ERROR_GUIDANCE[code] || error?.message || 'Unable to classify this project right now.',
+    requestId: error?.requestId || null,
+  };
 }

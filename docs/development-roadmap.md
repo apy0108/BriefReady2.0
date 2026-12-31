@@ -6,8 +6,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | --- | --- | --- |
 | Phase 1 | Project Foundation, Architecture, and Development Environment | Complete |
 | Phase 2A | Architecture Diagram Generation (Mermaid.js) | Complete |
-| Phase 2B | Complete Frontend Development & Core UI Integration | Complete (awaiting review) |
-| Phase 3 | Core Gemini Integration and Project Classification | Planned |
+| Phase 2B | Complete Frontend Development & Core UI Integration | Complete |
+| Phase 3 | Core Gemini Integration and Project Classification | Complete (live API verification pending local key) |
 | Phase 4 | Requirement Analysis | Planned |
 | Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Planned |
 | Phase 6 | Project Scope, Deliverables, and Client Questions | Planned |
@@ -43,10 +43,12 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - Preserved Phase 2A `frontend/src/features/architecture/` implementation untouched.
 - Unit tests for project/PDF input validation (`npm run test:unit`).
 
-### Phase 3 — Core Gemini Integration and Project Classification
-- Real Google Gemini API client using `GEMINI_API_KEY` and configurable `GEMINI_MODEL`.
-- Structured outputs, pre-compiled Ajv JSON Schema validators, configurable timeouts, token limits, and bounded retries with exponential backoff + jitter for `429/500/502/503/504`.
-- Project classification module.
+### Phase 3 — Core Gemini Integration and Project Classification (Current)
+- Modular `geminiProvider.js` calling Google Gemini Interactions API with `x-goog-api-key`, `store: false`, configurable `GEMINI_MODEL` (`gemini-3.5-flash-lite` default), timeouts, and bounded retries for `429/500/502/503/504`.
+- Strict request and response schema validation (`classificationSchema.js`, zero `eval` on Cloudflare Workers).
+- `POST /api/classify` endpoint integrated into `ProjectWorkspace.jsx` with loading state, duplicate-submit guard, actionable errors with Retry, and compact `ClassificationResult.jsx`.
+- Vite dev proxy updated to return structured `503 BACKEND_UNREACHABLE` instead of empty `500` when the local Worker is stopped.
+- Full non-AI unit tests covering validation, provider retries, auth sanitization, malformed JSON, and route behavior. Live Gemini API test cases documented and ready once `GEMINI_API_KEY` is provided in `backend/.dev.vars`.
 
 ### Phase 4 — Requirement Analysis
 - Extract confirmed and unclear requirements grounded strictly in user-provided input.

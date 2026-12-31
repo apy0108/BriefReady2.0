@@ -62,10 +62,17 @@ In non-production environments, `error.details` may be included when supplied by
 | `PAYLOAD_TOO_LARGE` | `413` | Request body exceeds configured byte limit |
 | `UNSUPPORTED_MEDIA_TYPE` | `415` | Expected `application/json` Content-Type |
 | `CONFIGURATION_ERROR` | `500` | Required server environment variable or secret missing |
+| `AI_AUTH_ERROR` | `502` | Gemini API key rejected or lacks model access |
+| `AI_RATE_LIMIT` | `429` | Gemini provider rate limit reached |
+| `AI_QUOTA_EXCEEDED` | `429` | Gemini provider quota exhausted |
+| `AI_UNAVAILABLE` | `503` | Gemini provider temporarily unavailable |
+| `AI_TIMEOUT` | `504` | Gemini provider request timed out |
+| `AI_INVALID_RESPONSE` | `502` | Gemini response was incomplete, malformed JSON, or failed schema validation |
+| `BACKEND_UNREACHABLE` | `503` | Local Vite dev proxy could not connect to Worker on port `8787` |
 | `INTERNAL_ERROR` | `500` | Unhandled server error |
 | `NOT_IMPLEMENTED` | `501` | Endpoint or capability reserved for a later phase |
 
-## Implemented Endpoints (Phase 1)
+## Implemented Endpoints
 
 ### `GET /api/health`
 
@@ -98,6 +105,56 @@ Reports whether the backend Worker is operational without exposing secrets or se
 
 - `config.aiConfigured` and `config.aiModelConfigured` are strictly booleans indicating whether `GEMINI_API_KEY` and `GEMINI_MODEL` are non-empty. Secret values and model strings are never returned.
 - Other methods (e.g., `POST /api/health`) return `405 METHOD_NOT_ALLOWED` with `Allow: GET`.
+
+### `POST /api/classify` (Phase 3)
+
+Classifies a project request using the configured Google Gemini model and returns strictly validated structured JSON.
+
+**Request body:**
+
+```json
+{
+  "projectName": "Cake Shop",
+  "projectDescription": "Create a modern e-commerce website for a cake shop with product listings, online ordering and payment."
+}
+```
+
+Validation limits:
+- `projectName`: optional string, max `100` characters.
+- `projectDescription`: required string, `10`–`12000` characters.
+
+**Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "classification": {
+      "primaryCategory": "E-commerce",
+      "secondaryCategory": "Web Application",
+      "projectType": "Online Store",
+      "summary": "An online store for selling cakes with browsing, ordering, and payment.",
+      "mainPurpose": "Enable customers to browse cakes and place paid orders online.",
+      "platform": ["Web"],
+      "confidence": 0.92,
+      "evidence": ["User requested an e-commerce website with product listings, ordering, and payment."],
+      "uncertainties": []
+    }
+  },
+  "meta": {
+    "requestId": "550e8400-e29b-41d4-a716-446655440000",
+    "durationMs": 842.15,
+    "model": "gemini-3.5-flash-lite",
+    "providerLatencyMs": 838.4
+  }
+}
+```
+
+**Notes:**
+- Illustrative structure only; live results come strictly from the configured Gemini API.
+- `primaryCategory` and non-null `secondaryCategory` are validated against the 16 allowed project categories (including `Other`).
+- `confidence` is validated to be a finite number in `[0, 1]`.
+- Raw project descriptions and API keys are never logged.
 
 ## Guidelines for Future Endpoints
 
