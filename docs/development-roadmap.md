@@ -1,0 +1,74 @@
+# BriefReady 2.0 Development Roadmap
+
+BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must be reviewed and approved before moving to the next.
+
+| Phase | Title | Status |
+| --- | --- | --- |
+| Phase 1 | Project Foundation, Architecture, and Development Environment | Complete (awaiting review) |
+| Phase 2 | Architecture Diagram Generation (Mermaid.js) | Planned |
+| Phase 3 | Core Gemini Integration and Project Classification | Planned |
+| Phase 4 | Requirement Analysis | Planned |
+| Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Planned |
+| Phase 6 | Project Scope, Deliverables, and Client Questions | Planned |
+| Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Planned |
+| Phase 8 | Timeline and Effort Estimation | Planned |
+| Phase 9 | Development Roadmap Generation | Planned |
+| Phase 10 | Risk, Feasibility, Complexity, and Budget Analysis | Planned |
+| Phase 11 | PDF Upload and Document Analysis | Planned |
+| Phase 12 | One-Click Analysis Orchestration | Planned |
+| Phase 13 | Editable Reports, Export, and WhatsApp Sharing | Planned |
+| Phase 14 | Testing, Performance Optimisation, and Deployment | Planned |
+
+## Phase Details
+
+### Phase 1 — Foundation (Current)
+- Workspace inspection, repository structure, `.gitignore`, ESLint, Prettier, `.editorconfig`.
+- React + Vite + Tailwind CSS + React Router frontend shell with live `/api/health` check.
+- Cloudflare Workers backend with `wrangler.jsonc`, routing, CORS, request IDs, structured JSON logging, centralised error handling, payload limits, and `GET /api/health`.
+- Architecture, API contract, and roadmap documentation.
+
+### Phase 2 — Architecture Diagram Generation
+- Mermaid.js rendering component (lazy-loaded to protect initial bundle size).
+- Diagram validation and graceful error handling for malformed Mermaid syntax.
+
+### Phase 3 — Core Gemini Integration and Project Classification
+- Real Google Gemini API client using `GEMINI_API_KEY` and configurable `GEMINI_MODEL`.
+- Structured outputs, pre-compiled Ajv JSON Schema validators, configurable timeouts, token limits, and bounded retries with exponential backoff + jitter for `429/500/502/503/504`.
+- Project classification module.
+
+### Phase 4 — Requirement Analysis
+- Extract confirmed and unclear requirements grounded strictly in user-provided input.
+
+### Phase 5 — Ambiguity Detection, Missing Information, and Requirement Traceability
+- Detect ambiguous statements and missing critical details.
+- Trace requirements back to original project input spans.
+
+### Phase 6 — Project Scope, Deliverables, and Client Questions
+- Define bounded in-scope / out-of-scope items, deliverables checklist, and targeted client clarification questions.
+
+### Phase 7 — Technology Stack Recommendations and Comparison
+- Provide 2–3 suitable stack alternatives ranked on technical feasibility, complexity, scalability, development effort, maintainability, and cost.
+- Clearly identify the recommended option.
+- **Standard comparison:** concise side-by-side matrix.
+- **Advanced comparison:** detailed scoring, justification, and trade-off analysis.
+
+### Phase 8 — Timeline and Effort Estimation
+- Generate realistic time ranges with assumptions and effort breakdowns.
+
+### Phase 9 — Development Roadmap
+- Phased delivery milestones mapped to scope and deliverables.
+
+### Phase 10 — Risk, Feasibility, Complexity, and Budget Analysis
+- Technical and project risks with mitigations, complexity/feasibility scores, and budget estimation ranges.
+
+### Phase 11 — PDF Upload and Document Analysis
+- Client-side PDF text extraction with validation and size limits (lazy-loaded PDF.js or compatible JS extractor).
+
+### Phase 12 — One-Click Analysis Orchestration
+- Single-button end-to-end execution combining sequential dependencies and parallel independent analysis modules to minimize total latency.
+
+### Phase 13 — Editable Reports, Export, and WhatsApp Sharing
+- Editable structured project report, clean export options, and WhatsApp-ready sharing summary.
+
+### Phase 14 — Testing, Performance Optimisation, and Deployment
+- End-to-end verification, latency profiling, bundle audits, Cloudflare Pages & Workers production deployment, and secret configuration.

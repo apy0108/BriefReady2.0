@@ -1,0 +1,101 @@
+# BriefReady 2.0 Architecture
+
+This document defines the Phase 1 architectural baseline for BriefReady 2.0 and the boundaries prepared for subsequent phases.
+
+## High-Level Topology
+
+```mermaid
+flowchart LR
+  User["User Browser"] --> Pages["Cloudflare Pages\n(React + Vite SPA)"]
+  Pages -->|"HTTPS JSON (/api/*)"| Worker["Cloudflare Worker\n(briefready-api)"]
+  Worker -->|"Phase 3+ only"| Gemini["Google Gemini API"]
+```
+
+Frontend and backend are cleanly separated:
+
+- **Frontend (`frontend/`):** Presentation shell, client-side routing, input collection, API client with timeout and round-trip latency measurement, and future Mermaid/PDF UI. Deployed as static assets on Cloudflare Pages.
+- **Backend (`backend/`):** Stateless HTTP API running on Cloudflare Workers. Handles routing, CORS, request ID propagation, streaming payload size enforcement, environment validation, structured JSON logging, centralised error handling, and the future Gemini API boundary.
+
+## Key Architectural Decisions
+
+### 1. JavaScript Throughout
+
+The entire repository uses ES modules in JavaScript. No TypeScript build step is introduced, keeping tooling minimal and readable.
+
+### 2. `wrangler.jsonc` Over `wrangler.toml`
+
+Cloudflare's current configuration standard recommends `wrangler.jsonc` because newer Wrangler features (including observability blocks and schema validation via `$schema`) are JSON-first and comments document choices cleanly.
+
+### 3. Zero Runtime Dependencies on the Backend (Phase 1)
+
+`backend/src/` uses only standard Web APIs (`fetch`, `Request`, `Response`, `URL`, `crypto.randomUUID`, `TextDecoder`, `ReadableStream`) plus `nodejs_compat` readiness. This minimizes cold-start overhead and bundle size.
+
+### 4. Ajv Compatibility Note for Cloudflare Workers
+
+JSON Schema validation with Ajv is planned for Phase 3+. Because Cloudflare Workers disallow dynamic code generation (`eval` / `new Function`), standard runtime `ajv.compile()` will fail in production Workers. When schemas are added, compile them into standalone validation modules at build time (Ajv standalone codegen) and commit or generate them as static JS modules. `ajv` is intentionally not installed in Phase 1 to avoid shipping an unused dependency.
+
+### 5. No Mocked AI Functionality
+
+`backend/src/services/aiClientBoundary.js` defines the module boundary for Gemini integration and explicitly returns HTTP `501 NOT_IMPLEMENTED`. No fabricated or static AI outputs exist anywhere in the codebase.
+
+## Backend Request Pipeline
+
+```mermaid
+flowchart TD
+  Req["Incoming Request"] --> Ctx["createRequestContext\n(UUID requestId, performance.now)"]
+  Ctx --> Cors["CORS check / OPTIONS preflight"]
+  Cors --> Route["dispatchRoute\n(O(1) Map lookup)"]
+  Route -->|"Success"| Resp["Standard JSON envelope\n+ X-Request-Id + no-store"]
+  Route -->|"Thrown Error"| Err["handleError\n(AppError vs safe 500)"]
+  Resp --> Log["Structured JSON log\n(status, durationMs)"]
+  Err --> Log
+```
+
+Invariants:
+
+- No module-level mutable request state; every request passes its `context` explicitly.
+- Request IDs use `crypto.randomUUID()` (or validated caller `X-Request-Id`).
+- `ctx.passThroughOnException()` is never used for error handling.
+- Secrets (`GEMINI_API_KEY`) are never returned in responses, logs, or frontend bundles.
+- Production error responses omit internal stack traces and debug details.
+
+## AI Integration Boundary (Phase 3+)
+
+All future Gemini communication will live behind `backend/src/services/`:
+
+- Model identifier read solely from `env.GEMINI_MODEL` via `getGeminiConfig(env)`.
+- API key read solely from `env.GEMINI_API_KEY` (Cloudflare secret in production).
+- Compact, task-focused prompts sent once per logical module; avoid repeating full raw input when a compact structured project summary suffices.
+- Structured JSON output requested where supported and strictly validated against pre-compiled JSON Schemas.
+- Output token limits explicitly set per analysis module.
+- Configurable request timeout via `AbortController`.
+- Bounded retries with exponential backoff and jitter strictly for transient statuses (`429`, `500`, `502`, `503`, `504`). Permanent `4xx` errors fail fast without retry.
+- Incomplete or schema-invalid responses are rejected rather than silently accepted.
+
+## Future Analysis Modules & Data Flow
+
+Independent modules planned across Phases 2–12 should run concurrently where inputs allow:
+
+```mermaid
+flowchart TD
+  Input["Project Text / Extracted PDF Text"] --> Norm["Normalise & Enforce Limits"]
+  Norm --> Classify["Project Classification (Phase 3)"]
+  Classify --> Reqs["Requirements & Ambiguity (Phases 4–5)"]
+  Reqs --> Parallel["Parallel Independent Modules"]
+  Parallel --> Scope["Scope & Deliverables (Phase 6)"]
+  Parallel --> Stack["Tech Stack Comparison (Phase 7)"]
+  Parallel --> Arch["Architecture Diagram (Phase 2)"]
+  Scope --> Plan["Timeline, Roadmap, Risk & Budget (Phases 8–10)"]
+  Stack --> Plan
+  Arch --> Plan
+  Plan --> Report["Structured Editable Report (Phase 13)"]
+```
+
+## Performance & Latency Considerations
+
+- **Small bundles:** Only `react`, `react-dom`, `react-router-dom` in frontend runtime deps; zero backend runtime deps in Phase 1. Heavy libraries (`mermaid`, `pdfjs-dist`) will be added only in their respective phases and lazy-loaded via dynamic `import()`.
+- **Streaming body guards:** `readJsonWithLimit()` checks `Content-Length` fast-path and counts streamed bytes before decoding, preventing unbounded memory buffering.
+- **Abortable client calls:** `apiClient.js` enforces timeouts and supports `AbortController` cancellation.
+- **Measured latency:** Backend returns `meta.durationMs` and frontend measures client round-trip time on every request.
+- **Observability:** `wrangler.jsonc` enables Cloudflare Workers Logs (`head_sampling_rate: 1`) and Traces (`head_sampling_rate: 0.1`) with structured JSON log output.
+- **Security headers:** API responses emit `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`.
