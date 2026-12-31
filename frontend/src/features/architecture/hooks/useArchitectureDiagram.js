@@ -120,6 +120,17 @@ export function useArchitectureDiagram() {
     [clearPendingTimer, diagramType, executeRender]
   );
 
+  const handleApplySource = useCallback(
+    (nextSource) => {
+      clearPendingTimer();
+      setSource(nextSource);
+      setActiveFixtureLabel(null);
+      lastRenderedKeyRef.current = '';
+      return executeRender(nextSource, diagramType, { force: true });
+    },
+    [clearPendingTimer, diagramType, executeRender]
+  );
+
   const handleRenderNow = useCallback(() => {
     clearPendingTimer();
     executeRender(source, diagramType, { force: true });
@@ -203,6 +214,7 @@ export function useArchitectureDiagram() {
     activeFixtureLabel,
     setProjectName,
     handleSourceChange,
+    handleApplySource,
     handleRenderNow,
     handleReset,
     handleSelectType,

@@ -1,31 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StatusBadge } from '../../../components/StatusBadge.jsx';
-import { DIAGRAM_TYPE_MAP } from '../constants/diagramTypes.js';
+import { Button } from '../../../components/ui/Button.jsx';
+import { Drawer } from '../../../components/ui/Drawer.jsx';
+import { ARCHITECTURE_TEST_FIXTURES } from '../constants/testFixtures.js';
 import { useArchitectureDiagram } from '../hooks/useArchitectureDiagram.js';
 import {
   copyMermaidSource,
   downloadPngDiagram,
   downloadSvgDiagram,
 } from '../utils/diagramExporter.js';
+import { validateDiagramSource } from '../utils/diagramValidator.js';
 import { DiagramEditor } from './DiagramEditor.jsx';
 import { DiagramRenderer } from './DiagramRenderer.jsx';
 import { DiagramToolbar } from './DiagramToolbar.jsx';
 import { DiagramTypeSelector } from './DiagramTypeSelector.jsx';
 
-const STATUS_META = {
-  idle: { tone: 'idle', label: 'Idle' },
-  rendering: { tone: 'loading', label: 'Rendering' },
-  ready: { tone: 'ok', label: 'Ready' },
-  error: { tone: 'error', label: 'Error' },
-};
-
 export function ArchitectureWorkspace() {
   const diagram = useArchitectureDiagram();
+  const [sourceDrawerOpen, setSourceDrawerOpen] = useState(false);
+  const [draftSource, setDraftSource] = useState('');
+  const [draftError, setDraftError] = useState(null);
+  const [copyLabel, setCopyLabel] = useState('Copy Code');
   const [feedback, setFeedback] = useState(null);
-  const feedbackTimerRef = useRef(null);
 
-  const typeInfo = DIAGRAM_TYPE_MAP[diagram.diagramType];
-  const badge = STATUS_META[diagram.status] || STATUS_META.idle;
+  const feedbackTimerRef = useRef(null);
+  const copyTimerRef = useRef(null);
 
   const showFeedback = useCallback((tone, text) => {
     if (feedbackTimerRef.current) {
@@ -43,17 +41,72 @@ export function ArchitectureWorkspace() {
       if (feedbackTimerRef.current) {
         clearTimeout(feedbackTimerRef.current);
       }
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
     };
   }, []);
+
+  const handleOpenSource = useCallback(() => {
+    setDraftSource(diagram.source);
+    setDraftError(null);
+    setCopyLabel('Copy Code');
+    setSourceDrawerOpen(true);
+  }, [diagram.source]);
+
+  const handleCloseSource = useCallback(() => {
+    setSourceDrawerOpen(false);
+    setDraftError(null);
+  }, []);
+
+  const handleApplySource = useCallback(() => {
+    const trimmed = draftSource.trim();
+    if (!trimmed) {
+      diagram.handleClearWorkspace();
+      setSourceDrawerOpen(false);
+      setDraftError(null);
+      return;
+    }
+
+    const validation = validateDiagramSource(draftSource, diagram.diagramType);
+    if (!validation.valid) {
+      setDraftError({ code: validation.code, message: validation.message });
+      return;
+    }
+
+    setDraftError(null);
+    diagram.handleApplySource(draftSource);
+    setSourceDrawerOpen(false);
+    showFeedback('ok', 'Diagram updated');
+  }, [diagram, draftSource, showFeedback]);
+
+  const handleCopyDraft = useCallback(async () => {
+    try {
+      await copyMermaidSource(draftSource || diagram.source);
+      setCopyLabel('Copied');
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
+        setCopyLabel('Copy Code');
+        copyTimerRef.current = null;
+      }, 2000);
+    } catch (error) {
+      setDraftError({
+        code: 'COPY_ERROR',
+        message: error instanceof Error ? error.message : 'Unable to copy code.',
+      });
+    }
+  }, [diagram.source, draftSource]);
 
   const handleDownloadSvg = useCallback(() => {
     if (!diagram.rendered?.svg) return;
     try {
-      const result = downloadSvgDiagram(diagram.rendered.svg, {
+      downloadSvgDiagram(diagram.rendered.svg, {
         projectName: diagram.projectName,
         diagramType: diagram.diagramType,
       });
-      showFeedback('ok', `Exported ${result.filename}`);
+      showFeedback('ok', 'SVG downloaded');
     } catch (error) {
       showFeedback('error', error instanceof Error ? error.message : 'SVG export failed.');
     }
@@ -62,45 +115,42 @@ export function ArchitectureWorkspace() {
   const handleDownloadPng = useCallback(async () => {
     if (!diagram.rendered?.svg) return;
     try {
-      const result = await downloadPngDiagram(diagram.rendered.svg, {
+      await downloadPngDiagram(diagram.rendered.svg, {
         projectName: diagram.projectName,
         diagramType: diagram.diagramType,
       });
-      showFeedback('ok', `Exported ${result.filename} (${result.width}×${result.height}px)`);
+      showFeedback('ok', 'PNG downloaded');
     } catch (error) {
       showFeedback('error', error instanceof Error ? error.message : 'PNG export failed.');
     }
   }, [diagram.diagramType, diagram.projectName, diagram.rendered, showFeedback]);
 
-  const handleCopySource = useCallback(async () => {
-    try {
-      await copyMermaidSource(diagram.source);
-      showFeedback('ok', 'Mermaid source copied.');
-    } catch (error) {
-      showFeedback('error', error instanceof Error ? error.message : 'Copy failed.');
+  const handleLoadFixture = useCallback(
+    (fixtureId) => {
+      diagram.handleLoadFixture(fixtureId);
+      showFeedback('ok', 'Example loaded');
+    },
+    [diagram, showFeedback]
+  );
+
+  const handleLoadFirstExample = useCallback(() => {
+    const first = ARCHITECTURE_TEST_FIXTURES[0];
+    if (first) {
+      handleLoadFixture(first.id);
     }
-  }, [diagram.source, showFeedback]);
+  }, [handleLoadFixture]);
+
+  const hasExportableDiagram = diagram.status === 'ready' && Boolean(diagram.rendered?.svg);
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
-              Architecture Diagram
-            </h1>
-            <StatusBadge tone={badge.tone} label={badge.label} />
-          </div>
-          <p className="text-xs leading-5 text-slate-600">
-            <span className="font-medium text-slate-800">{typeInfo?.label}</span>
-            {' — '}
-            {typeInfo?.description}
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-1 sm:w-64">
-          <label htmlFor="diagram-project-name" className="text-[11px] font-medium text-slate-600">
-            Project name (used in exports)
+    <div className="space-y-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            Architecture Diagram
+          </h1>
+          <label htmlFor="diagram-project-name" className="sr-only">
+            Project name
           </label>
           <input
             id="diagram-project-name"
@@ -108,76 +158,80 @@ export function ArchitectureWorkspace() {
             value={diagram.projectName}
             maxLength={80}
             onChange={(event) => diagram.setProjectName(event.target.value)}
-            placeholder="Optional project label"
-            className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"
+            placeholder="Untitled project"
+            className="h-8 w-52 rounded-md border border-transparent bg-transparent px-2 text-xs text-slate-600 placeholder:text-slate-400 hover:border-slate-300 hover:bg-white focus:border-slate-400 focus:bg-white focus:text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-200"
           />
         </div>
+
+        <DiagramToolbar
+          canExport={hasExportableDiagram}
+          isRendering={diagram.status === 'rendering'}
+          feedbackMessage={feedback}
+          onLoadFixture={handleLoadFixture}
+          onDownloadSvg={handleDownloadSvg}
+          onDownloadPng={handleDownloadPng}
+          onOpenSource={handleOpenSource}
+        />
       </header>
 
-      <DiagramTypeSelector
-        selectedType={diagram.diagramType}
-        onSelectType={diagram.handleSelectType}
-      />
-
-      <DiagramToolbar
-        canRender={Boolean(diagram.source.trim())}
-        canReset={diagram.isDirty}
-        canExport={diagram.status === 'ready' && Boolean(diagram.rendered?.svg)}
-        canCopy={Boolean(diagram.source.trim())}
-        isRendering={diagram.status === 'rendering'}
-        feedbackMessage={feedback}
-        onRender={diagram.handleRenderNow}
-        onReset={diagram.handleReset}
-        onDownloadSvg={handleDownloadSvg}
-        onDownloadPng={handleDownloadPng}
-        onCopySource={handleCopySource}
-      />
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <DiagramEditor
-          diagramType={diagram.diagramType}
-          source={diagram.source}
-          isDirty={diagram.isDirty}
-          activeFixtureLabel={diagram.activeFixtureLabel}
-          onSourceChange={diagram.handleSourceChange}
-          onRenderNow={diagram.handleRenderNow}
-          onLoadFixture={diagram.handleLoadFixture}
-          onClear={diagram.handleClearWorkspace}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <DiagramTypeSelector
+          selectedType={diagram.diagramType}
+          onSelectType={diagram.handleSelectType}
         />
 
-        <DiagramRenderer
-          status={diagram.status}
-          rendered={diagram.rendered}
-          error={diagram.error}
-          resetKey={`${diagram.diagramType}:${diagram.source.length}`}
-          onReset={diagram.handleReset}
-        />
+        {diagram.activeFixtureLabel && (
+          <span className="text-xs text-slate-500">Showing example diagram</span>
+        )}
       </div>
 
-      <section
-        aria-label="Renderer metrics and integration note"
-        className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-600 sm:flex-row sm:items-center sm:justify-between"
+      <DiagramRenderer
+        status={diagram.status}
+        rendered={diagram.rendered}
+        error={diagram.error}
+        resetKey={`${diagram.diagramType}:${diagram.source.length}`}
+        onReset={diagram.handleReset}
+        onOpenSource={handleOpenSource}
+        onLoadFirstExample={handleLoadFirstExample}
+      />
+
+      <Drawer
+        open={sourceDrawerOpen}
+        title="Mermaid Source Code"
+        description="Edit the diagram definition and apply changes to update the preview."
+        onClose={handleCloseSource}
+        footer={
+          <>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={handleCopyDraft}
+              disabled={!draftSource.trim() && !diagram.source.trim()}
+            >
+              {copyLabel}
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="ghost" onClick={handleCloseSource}>
+                Close
+              </Button>
+              <Button size="sm" variant="primary" onClick={handleApplySource}>
+                Apply Changes
+              </Button>
+            </div>
+          </>
+        }
       >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono">
-          <span>
-            mermaidLoad:{' '}
-            {diagram.metrics.mermaidLoadMs !== null ? `${diagram.metrics.mermaidLoadMs} ms` : '—'}
-          </span>
-          <span>
-            render: {diagram.metrics.renderMs !== null ? `${diagram.metrics.renderMs} ms` : '—'}
-          </span>
-          <span>
-            previewUpdate:{' '}
-            {diagram.metrics.previewUpdateMs !== null
-              ? `${diagram.metrics.previewUpdateMs} ms`
-              : '—'}
-          </span>
-          <span>cache: {diagram.metrics.cacheHit ? 'hit' : 'miss'}</span>
-        </div>
-        <span className="text-slate-500">
-          AI diagram generation integrates in Phase 3+. Manual editing only in Phase 2.
-        </span>
-      </section>
+        <DiagramEditor
+          diagramType={diagram.diagramType}
+          value={draftSource}
+          error={draftError}
+          onChange={(nextValue) => {
+            setDraftSource(nextValue);
+            if (draftError) setDraftError(null);
+          }}
+          onApply={handleApplySource}
+        />
+      </Drawer>
     </div>
   );
 }

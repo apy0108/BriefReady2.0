@@ -85,33 +85,25 @@ export function FileUpload({
             onChange={(event) => handleFiles(event.target.files)}
             className="sr-only"
           />
-          <p className="text-xs font-medium text-slate-700">
-            Drag and drop a PDF here, or choose a file
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500">
-            Selected locally for future Phase 11 PDF extraction — nothing is uploaded yet.
-          </p>
+          <p className="text-xs font-medium text-slate-700">Drop a PDF here, or choose a file</p>
+          <p className="mt-1 text-[11px] text-slate-500">PDF up to 10 MB</p>
           <Button
             size="sm"
             variant="secondary"
             className="mt-3"
             onClick={() => inputRef.current?.click()}
           >
-            Select PDF file
+            Choose PDF
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5">
           <div className="min-w-0">
-            <p className="truncate font-mono text-xs font-medium text-slate-900">
-              {selectedFile.name}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              {formatBytes(selectedFile.size)} · Selected locally (not uploaded or parsed yet)
-            </p>
+            <p className="truncate text-xs font-medium text-slate-900">{selectedFile.name}</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">{formatBytes(selectedFile.size)}</p>
           </div>
           <Button size="sm" variant="ghost" onClick={onFileRemove}>
-            Remove file
+            Remove
           </Button>
         </div>
       )}

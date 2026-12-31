@@ -1,83 +1,72 @@
 import { memo } from 'react';
-
-const BUTTON_BASE =
-  'rounded border px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50';
+import { Button } from '../../../components/ui/Button.jsx';
+import { ARCHITECTURE_TEST_FIXTURES } from '../constants/testFixtures.js';
 
 export const DiagramToolbar = memo(function DiagramToolbar({
-  canRender,
-  canReset,
   canExport,
-  canCopy,
   isRendering,
   feedbackMessage,
-  onRender,
-  onReset,
+  onLoadFixture,
   onDownloadSvg,
   onDownloadPng,
-  onCopySource,
+  onOpenSource,
 }) {
+  const handleExampleSelect = (event) => {
+    const fixtureId = event.target.value;
+    if (!fixtureId) return;
+    onLoadFixture(fixtureId);
+    event.target.value = '';
+  };
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onRender}
-          disabled={!canRender || isRendering}
-          className={`${BUTTON_BASE} border-slate-900 bg-slate-900 text-white hover:bg-slate-800`}
+        <label htmlFor="example-diagram-select" className="sr-only">
+          Load example diagram
+        </label>
+        <select
+          id="example-diagram-select"
+          defaultValue=""
+          onChange={handleExampleSelect}
+          className="h-8 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-300"
         >
-          {isRendering ? 'Rendering…' : 'Render'}
-        </button>
+          <option value="">Load Example…</option>
+          {ARCHITECTURE_TEST_FIXTURES.map((fixture) => (
+            <option key={fixture.id} value={fixture.id}>
+              {fixture.label.replace(/^Test Fixture:\s*/i, '')}
+            </option>
+          ))}
+        </select>
 
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={!canReset || isRendering}
-          className={`${BUTTON_BASE} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}
-        >
-          Reset
-        </button>
+        <Button size="sm" variant="secondary" onClick={onDownloadSvg} disabled={!canExport}>
+          Export SVG
+        </Button>
 
-        <span className="mx-1 hidden h-4 w-px bg-slate-200 sm:inline-block" aria-hidden="true" />
+        <Button size="sm" variant="secondary" onClick={onDownloadPng} disabled={!canExport}>
+          Export PNG
+        </Button>
 
-        <button
-          type="button"
-          onClick={onDownloadSvg}
-          disabled={!canExport}
-          className={`${BUTTON_BASE} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}
-        >
-          Download SVG
-        </button>
-
-        <button
-          type="button"
-          onClick={onDownloadPng}
-          disabled={!canExport}
-          className={`${BUTTON_BASE} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}
-        >
-          Download PNG
-        </button>
-
-        <button
-          type="button"
-          onClick={onCopySource}
-          disabled={!canCopy}
-          className={`${BUTTON_BASE} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}
-        >
-          Copy Source
-        </button>
+        <Button size="sm" variant="primary" onClick={onOpenSource}>
+          View Source Code
+        </Button>
       </div>
 
-      {feedbackMessage && (
-        <span
-          role="status"
-          aria-live="polite"
-          className={`text-xs font-medium ${
-            feedbackMessage.tone === 'error' ? 'text-rose-700' : 'text-emerald-700'
-          }`}
-        >
-          {feedbackMessage.text}
-        </span>
-      )}
+      <div className="flex min-h-[20px] items-center gap-2 text-xs">
+        {isRendering && <span className="text-slate-500">Rendering…</span>}
+        {!isRendering && feedbackMessage && (
+          <span
+            role="status"
+            aria-live="polite"
+            className={
+              feedbackMessage.tone === 'error'
+                ? 'font-medium text-rose-700'
+                : 'font-medium text-emerald-700'
+            }
+          >
+            {feedbackMessage.text}
+          </span>
+        )}
+      </div>
     </div>
   );
 });

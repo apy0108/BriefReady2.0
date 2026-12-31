@@ -1,17 +1,24 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Button } from '../../../components/ui/Button.jsx';
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
 
 const CONTROL_BTN =
-  'rounded border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50';
+  'rounded border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-45';
 
 /**
  * Renders sanitized SVG safely by parsing via DOMParser and adopting the SVG DOM node
  * instead of using dangerouslySetInnerHTML.
  */
-export const DiagramPreview = memo(function DiagramPreview({ status, rendered, error }) {
+export const DiagramPreview = memo(function DiagramPreview({
+  status,
+  rendered,
+  error,
+  onOpenSource,
+  onLoadFirstExample,
+}) {
   const viewportRef = useRef(null);
   const svgContainerRef = useRef(null);
   const dragStateRef = useRef(null);
@@ -57,9 +64,13 @@ export const DiagramPreview = memo(function DiagramPreview({ status, rendered, e
       setPan({ x: 0, y: 0 });
       return;
     }
-    const availableWidth = Math.max(viewport.clientWidth - 32, 120);
-    const availableHeight = Math.max(viewport.clientHeight - 32, 120);
-    const ratio = Math.min(availableWidth / rendered.width, availableHeight / rendered.height, 1.5);
+    const availableWidth = Math.max(viewport.clientWidth - 48, 160);
+    const availableHeight = Math.max(viewport.clientHeight - 48, 160);
+    const ratio = Math.min(
+      availableWidth / rendered.width,
+      availableHeight / rendered.height,
+      1.35
+    );
     const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(ratio * 100) / 100));
     setZoom(clamped);
     setPan({ x: 0, y: 0 });
@@ -119,25 +130,80 @@ export const DiagramPreview = memo(function DiagramPreview({ status, rendered, e
 
   return (
     <section
-      aria-labelledby="preview-heading"
-      className="flex flex-col rounded-lg border border-slate-200 bg-white"
+      aria-label="Diagram canvas"
+      className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <h2
-            id="preview-heading"
-            className="text-xs font-semibold tracking-wide text-slate-800 uppercase"
-          >
-            Preview
-          </h2>
-          {hasDiagram && (
-            <span className="font-mono text-[11px] text-slate-500">
-              {rendered.width} × {rendered.height}px
-            </span>
-          )}
-        </div>
+      <div
+        ref={viewportRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        className={`diagram-canvas-grid relative flex h-[480px] items-center justify-center overflow-hidden p-6 select-none sm:h-[560px] lg:h-[620px] ${
+          hasDiagram ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''
+        }`}
+      >
+        {status === 'idle' && !hasDiagram && (
+          <div className="max-w-sm rounded-lg border border-slate-200 bg-white px-6 py-7 text-center shadow-xs">
+            <h2 className="text-sm font-semibold text-slate-900">No diagram yet</h2>
+            <p className="mt-1.5 text-xs leading-5 text-slate-500">
+              Load an example diagram or open the source editor to add a Mermaid definition.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {onLoadFirstExample && (
+                <Button size="sm" variant="primary" onClick={onLoadFirstExample}>
+                  Load Example
+                </Button>
+              )}
+              {onOpenSource && (
+                <Button size="sm" variant="secondary" onClick={onOpenSource}>
+                  View Source Code
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Zoom controls">
+        {status === 'rendering' && !hasDiagram && (
+          <p className="rounded-md border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-600">
+            Rendering diagram…
+          </p>
+        )}
+
+        {status === 'error' && error && (
+          <div
+            role="alert"
+            className="max-w-md rounded-lg border border-rose-200 bg-white px-5 py-4 text-left"
+          >
+            <p className="text-sm font-semibold text-rose-900">Could not render diagram</p>
+            <p className="mt-1 text-xs leading-5 text-rose-700">{error.message}</p>
+            {onOpenSource && (
+              <Button size="sm" variant="secondary" onClick={onOpenSource} className="mt-3">
+                Edit Source Code
+              </Button>
+            )}
+          </div>
+        )}
+
+        <div
+          ref={svgContainerRef}
+          aria-label="Rendered architecture diagram"
+          className={
+            status === 'error' || !hasDiagram
+              ? 'hidden'
+              : 'origin-center rounded bg-white p-4 shadow-xs ring-1 ring-slate-200/80'
+          }
+          style={{
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+          }}
+        />
+
+        {/* Floating minimal viewport controls */}
+        <div
+          role="group"
+          aria-label="Diagram view controls"
+          className="absolute right-4 bottom-4 flex items-center gap-1 rounded-md border border-slate-200 bg-white/95 p-1 backdrop-blur-xs"
+        >
           <button
             type="button"
             onClick={handleZoomOut}
@@ -147,7 +213,7 @@ export const DiagramPreview = memo(function DiagramPreview({ status, rendered, e
           >
             −
           </button>
-          <span className="min-w-[46px] text-center font-mono text-[11px] text-slate-600">
+          <span className="min-w-[44px] text-center font-mono text-[11px] text-slate-600">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -173,60 +239,9 @@ export const DiagramPreview = memo(function DiagramPreview({ status, rendered, e
             disabled={!hasDiagram}
             className={CONTROL_BTN}
           >
-            Reset view
+            Reset
           </button>
         </div>
-      </div>
-
-      <div
-        ref={viewportRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        className={`relative flex h-[380px] items-center justify-center overflow-hidden bg-slate-50 p-4 select-none lg:h-[500px] ${
-          hasDiagram ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : ''
-        }`}
-      >
-        {status === 'idle' && !hasDiagram && (
-          <div className="max-w-sm text-center">
-            <p className="text-sm font-medium text-slate-700">No diagram loaded</p>
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              Enter Mermaid syntax in the editor to render a diagram client-side, or select a
-              clearly marked test fixture to verify rendering.
-            </p>
-          </div>
-        )}
-
-        {status === 'rendering' && !hasDiagram && (
-          <p className="text-xs font-medium text-slate-600">Loading Mermaid renderer…</p>
-        )}
-
-        {status === 'error' && error && (
-          <div
-            role="alert"
-            className="max-w-md rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-left"
-          >
-            <p className="font-mono text-[11px] font-semibold text-rose-800">{error.code}</p>
-            <p className="mt-1 text-xs leading-5 text-rose-700">{error.message}</p>
-          </div>
-        )}
-
-        <div
-          ref={svgContainerRef}
-          aria-label="Rendered architecture diagram"
-          className={status === 'error' || !hasDiagram ? 'hidden' : 'origin-center'}
-          style={{
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-          }}
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2 text-[11px] text-slate-500">
-        <span>Drag preview to pan · Rendered client-side with strict SVG sanitization</span>
-        {rendered?.header && (
-          <span className="font-mono text-slate-600">syntax: {rendered.header}</span>
-        )}
       </div>
     </section>
   );
