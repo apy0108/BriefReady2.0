@@ -53,8 +53,11 @@ export function AppLayout() {
             <span>BriefReady</span>
           </Link>
 
-          <div className="flex items-center gap-4">
-            <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
+          <div className="flex items-center gap-3 lg:gap-4">
+            <nav
+              aria-label="Primary navigation"
+              className="hidden items-center gap-5 md:flex lg:gap-7"
+            >
               {NAV_ITEMS.map((item) => (
                 <NavLink key={item.to} to={item.to} end={item.end} className={desktopLinkClass}>
                   {item.label}
@@ -63,7 +66,7 @@ export function AppLayout() {
             </nav>
 
             {isWorkspaceRoute && (
-              <div className="hidden md:flex md:items-center md:border-l md:border-slate-200 md:pl-4">
+              <div className="hidden md:flex md:items-center md:border-l md:border-slate-200 md:pl-3 lg:pl-4">
                 <GlobalReportActions />
               </div>
             )}

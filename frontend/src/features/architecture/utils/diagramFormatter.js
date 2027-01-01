@@ -1,9 +1,33 @@
+/**
+ * Strips accidental Markdown code fences (e.g. ```mermaid ... ```) around Mermaid source.
+ */
+export function stripMarkdownCodeFences(source) {
+  if (typeof source !== 'string') {
+    return '';
+  }
+  let text = source.replace(/\r\n?/g, '\n').trim();
+  const fenced = text.match(/^```(?:mermaid)?[ \t]*\n([\s\S]*?)(?:\n```[ \t]*)?$/i);
+  if (fenced && fenced[1]) {
+    text = fenced[1].trim();
+  }
+  return text
+    .split('\n')
+    .filter((line, idx, arr) => {
+      const trimmed = line.trim();
+      if ((idx === 0 || idx === arr.length - 1) && /^```(?:mermaid)?$/i.test(trimmed)) {
+        return false;
+      }
+      return true;
+    })
+    .join('\n')
+    .trim();
+}
+
 export function normalizeMermaidSource(source) {
   if (typeof source !== 'string') {
     return '';
   }
-  return source
-    .replace(/\r\n?/g, '\n')
+  return stripMarkdownCodeFences(source)
     .split('\n')
     .map((line) => line.replace(/[ \t]+$/g, ''))
     .join('\n')

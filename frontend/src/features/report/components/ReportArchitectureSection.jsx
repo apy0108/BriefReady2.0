@@ -82,15 +82,7 @@ export function ReportArchitectureSection({ sectionData, architecture }) {
             size="sm"
             variant="primary"
             disabled={architecture.isGenerating}
-            onClick={() => {
-              if (
-                sectionData?.isManuallyEdited &&
-                !window.confirm('Regenerating will replace your manually edited diagram. Continue?')
-              ) {
-                return;
-              }
-              architecture.generate();
-            }}
+            onClick={() => architecture.generate()}
           >
             {architecture.isGenerating
               ? 'Generating…'
@@ -143,7 +135,7 @@ export function ReportArchitectureSection({ sectionData, architecture }) {
               : 'Click "Generate Architecture Diagram" to create a Mermaid diagram strictly grounded in your project requirements and recommended stack, or edit Mermaid source directly.'}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Button size="sm" variant="primary" onClick={architecture.generate}>
+            <Button size="sm" variant="primary" onClick={() => architecture.generate()}>
               Generate Architecture Diagram
             </Button>
             <Button size="sm" variant="secondary" onClick={handleOpenEditor}>

@@ -5,9 +5,9 @@ import { useClassificationSession } from '../../workspace/context/Classification
 import { ExportReportModal } from './ExportReportModal.jsx';
 
 /**
- * Persistent report action controls shown in the main workspace/architecture header
- * whenever an active project session exists. Keeps View/Edit Report and Export PDF
- * accessible across all phases without scrolling.
+ * Persistent report action controls shown in the global workspace/architecture header
+ * whenever an active project session exists. Keeps BOTH "View / Edit Report" and
+ * "Export PDF" visible across every single phase (including Project Report itself).
  */
 export function GlobalReportActions() {
   const location = useLocation();
@@ -20,19 +20,40 @@ export function GlobalReportActions() {
 
   const isOnReport = location.pathname.replace(/\/+$/, '') === '/workspace/report';
 
+  const handleViewReport = () => {
+    if (isOnReport) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    navigate('/workspace/report');
+  };
+
   return (
     <>
       <div
-        className="flex items-center gap-2 print:hidden"
+        className="flex shrink-0 items-center gap-2 print:hidden"
         role="group"
         aria-label="Report actions"
       >
-        {!isOnReport && (
-          <Button size="sm" variant="secondary" onClick={() => navigate('/workspace/report')}>
-            View / Edit Report
-          </Button>
-        )}
-        <Button size="sm" variant="primary" onClick={() => setExportOpen(true)}>
+        <Button
+          size="sm"
+          variant="secondary"
+          aria-current={isOnReport ? 'page' : undefined}
+          className={
+            isOnReport
+              ? 'whitespace-nowrap border-slate-900 bg-slate-100 text-slate-900 hover:bg-slate-200'
+              : 'whitespace-nowrap'
+          }
+          onClick={handleViewReport}
+        >
+          View / Edit Report
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          className="whitespace-nowrap"
+          onClick={() => setExportOpen(true)}
+        >
           Export PDF
         </Button>
       </div>

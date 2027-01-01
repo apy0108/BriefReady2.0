@@ -421,6 +421,7 @@ export function buildGeneratedReport({
         mermaidSource: architectureResult?.mermaidSource || '',
         components: architectureResult?.components || [],
         notes: architectureResult?.notes || [],
+        isManuallyEdited: Boolean(architectureResult?.isManuallyEdited),
       },
       finalSummary: {
         available: Boolean(classification),

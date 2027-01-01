@@ -19,6 +19,7 @@ import {
   generateRoadmap,
   recommendTechnology,
 } from '../../../services/analysisApiBoundary.js';
+import { renderMermaidDiagram } from '../../architecture/services/mermaidService.js';
 import { getDownstreamStages, WORKFLOW_STAGES } from '../constants/analysisSections.js';
 
 const ClassificationContext = createContext(null);
@@ -779,13 +780,27 @@ export function ClassificationProvider({ children }) {
               roadmapAnalysis: snap.roadmapResult?.roadmapAnalysis || null,
               signal: effectiveSignal,
             })
-              .then((archRes) => {
-                if (
-                  archRes?.data?.architecture &&
-                  !snapshotRef.current.architectureResult?.isManuallyEdited
-                ) {
-                  saveArchitectureResult(archRes.data.architecture);
+              .then(async (archRes) => {
+                const arch = archRes?.data?.architecture;
+                if (!arch || snapshotRef.current.architectureResult?.isManuallyEdited) {
+                  return;
                 }
+                if (arch.status === 'generated' && arch.mermaidSource) {
+                  const rendered = await renderMermaidDiagram(arch.mermaidSource, {
+                    diagramTypeId: 'system',
+                  });
+                  if (!rendered.ok) {
+                    // Never save invalid Mermaid source as the active diagram.
+                    return;
+                  }
+                  saveArchitectureResult({
+                    ...arch,
+                    mermaidSource: rendered.normalizedSource,
+                    isManuallyEdited: false,
+                  });
+                  return;
+                }
+                saveArchitectureResult(arch);
               })
               .catch(() => {
                 // Non-blocking: user can generate/retry directly in Architecture or Project Report.

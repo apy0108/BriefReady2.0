@@ -37,6 +37,111 @@ function fail(code, message) {
   };
 }
 
+function checkFlowchartStructure(normalizedSource, header) {
+  const isFlowchart = header === 'flowchart' || header === 'graph';
+  const lines = normalizedSource.split('\n');
+  const headerIdx = lines.findIndex((l) => {
+    const t = l.trim();
+    return t && !t.startsWith('%%');
+  });
+
+  const bodyLines = lines
+    .slice(headerIdx + 1)
+    .map((text, offset) => ({ text: text.trim(), lineNo: headerIdx + offset + 2 }))
+    .filter((item) => item.text && !item.text.startsWith('%%'));
+
+  if (bodyLines.length === 0) {
+    return 'Diagram contains no nodes or connections after the header line.';
+  }
+
+  if (!isFlowchart) {
+    return null;
+  }
+
+  let subgraphDepth = 0;
+
+  for (const { text, lineNo } of bodyLines) {
+    if (/^subgraph\b/i.test(text)) {
+      subgraphDepth += 1;
+    } else if (/^end$/i.test(text)) {
+      subgraphDepth -= 1;
+      if (subgraphDepth < 0) {
+        return `Error at line ${lineNo}: Unexpected "end" without a matching subgraph.`;
+      }
+      continue;
+    }
+
+    if (/^direction\s+(TB|TD|BT|RL|LR)$/i.test(text)) {
+      continue;
+    }
+
+    if (/\\"/.test(text) && !/"[^"]*\\"[^"]*"/.test(text)) {
+      return `Error at line ${lineNo}: Escaped quote (\\") is invalid. Wrap the label in double quotes and use #quot; instead.`;
+    }
+
+    let inQuotes = false;
+    let inPipe = false;
+    let pipeCount = 0;
+    const stack = [];
+
+    for (let i = 0; i < text.length; i += 1) {
+      const ch = text[i];
+      const prev = i > 0 ? text[i - 1] : '';
+
+      if (ch === '"' && prev !== '\\') {
+        inQuotes = !inQuotes;
+        continue;
+      }
+      if (inQuotes) continue;
+
+      if (ch === '|') {
+        inPipe = !inPipe;
+        pipeCount += 1;
+        continue;
+      }
+      if (inPipe) continue;
+
+      if (ch === '[' || ch === '(' || ch === '{') {
+        const top = stack[stack.length - 1];
+        if (top === '[' && (ch === '{' || (ch === '[' && prev !== '['))) {
+          return `Error at line ${lineNo}, column ${i + 1}: Unquoted "${ch}" inside node label. Wrap the label in double quotes, e.g. A["Label"].`;
+        }
+        if (top === '[' && ch === '(' && prev !== '[') {
+          return `Error at line ${lineNo}, column ${i + 1}: Unquoted "(" inside node label. Wrap the label in double quotes, e.g. A["a (b)"].`;
+        }
+        stack.push(ch);
+      } else if (ch === ']' || ch === ')' || ch === '}') {
+        const expected = ch === ']' ? '[' : ch === ')' ? '(' : '{';
+        const top = stack.pop();
+        if (top !== expected) {
+          return `Error at line ${lineNo}, column ${i + 1}: Unmatched closing "${ch}".`;
+        }
+      }
+    }
+
+    if (inQuotes) {
+      return `Error at line ${lineNo}: Unclosed string literal. Add '"' to close it.`;
+    }
+    if (inPipe || pipeCount % 2 === 1) {
+      return `Error at line ${lineNo}: Unclosed edge label. Add '|' to close it.`;
+    }
+    if (stack.length > 0) {
+      const open = stack[stack.length - 1];
+      const close = open === '[' ? ']' : open === '(' ? ')' : '}';
+      return `Error at line ${lineNo}: Unclosed "${open}" in node or group declaration. Add "${close}" to close it.`;
+    }
+    if (/(-->|---|-\.->|==>)$/.test(text)) {
+      return `Error at line ${lineNo}: Incomplete connection ending with an arrow.`;
+    }
+  }
+
+  if (subgraphDepth > 0) {
+    return `${subgraphDepth} unclosed subgraph block(s). Add "end" to close each subgraph.`;
+  }
+
+  return null;
+}
+
 /**
  * Validates Mermaid diagram source before passing it to Mermaid.js.
  * Treats all input as untrusted.
@@ -133,6 +238,11 @@ export function validateDiagramSource(rawSource, diagramTypeId = null) {
       'COMPLEXITY_LIMIT_EXCEEDED',
       `Diagram contains too many connections (${edgeMatches.length}). Limit is ${DIAGRAM_LIMITS.maxEdges}.`
     );
+  }
+
+  const structureError = checkFlowchartStructure(normalizedSource, header);
+  if (structureError) {
+    return fail('SYNTAX_ERROR', structureError);
   }
 
   return {

@@ -8,11 +8,13 @@ import {
 import { useClassificationSession } from '../../workspace/context/ClassificationContext.jsx';
 import { ARCHITECTURE_TEST_FIXTURES } from '../constants/testFixtures.js';
 import { useArchitectureDiagram } from '../hooks/useArchitectureDiagram.js';
+import { renderMermaidDiagram } from '../services/mermaidService.js';
 import {
   copyMermaidSource,
   downloadPngDiagram,
   downloadSvgDiagram,
 } from '../utils/diagramExporter.js';
+import { normalizeMermaidSource } from '../utils/diagramFormatter.js';
 import { validateDiagramSource } from '../utils/diagramValidator.js';
 import { DiagramEditor } from './DiagramEditor.jsx';
 import { DiagramRenderer } from './DiagramRenderer.jsx';
@@ -42,6 +44,7 @@ export function ArchitectureWorkspace() {
   const feedbackTimerRef = useRef(null);
   const copyTimerRef = useRef(null);
   const hydratedSourceRef = useRef('');
+  const autoRepairAttemptedRef = useRef('');
 
   // Sync generated/edited diagram from ClassificationContext into the Phase 2 workspace.
   useEffect(() => {
@@ -51,62 +54,113 @@ export function ArchitectureWorkspace() {
       if (sessionResult?.projectName && !diagram.projectName) {
         diagram.setProjectName(sessionResult.projectName);
       }
-      diagram.handleApplySource(incoming);
+      diagram.handleApplySource(normalizeMermaidSource(incoming));
     }
   }, [architectureResult?.mermaidSource, diagram, sessionResult?.projectName]);
 
-  const handleGenerateFromProject = useCallback(async () => {
-    if (isGenerating || !sessionResult?.projectDescription) return;
-    if (
-      architectureResult?.isManuallyEdited &&
-      !window.confirm('Regenerating will replace your manually edited diagram. Continue?')
-    ) {
-      return;
-    }
-    setIsGenerating(true);
-    setGenError(null);
-    try {
-      const response = await generateArchitecture({
-        projectName: sessionResult.projectName || diagram.projectName || '',
-        projectDescription: sessionResult.projectDescription,
-        classification: sessionResult.classification || null,
-        requirements: requirementsResult?.requirements || null,
-        scopeAnalysis: scopeResult?.scopeAnalysis || null,
-        technologyAnalysis: technologyResult?.technologyAnalysis || null,
-        roadmapAnalysis: roadmapResult?.roadmapAnalysis || null,
-      });
-      const arch = response.data?.architecture;
-      if (arch) {
-        saveArchitectureResult(arch);
+  const handleGenerateFromProject = useCallback(
+    async ({ skipConfirm = false, isAutoRepair = false } = {}) => {
+      if (isGenerating || !sessionResult?.projectDescription) return;
+      if (
+        !skipConfirm &&
+        architectureResult?.isManuallyEdited &&
+        !window.confirm('Regenerating will replace your manually edited diagram. Continue?')
+      ) {
+        return;
+      }
+      setIsGenerating(true);
+      setGenError(null);
+      try {
+        const response = await generateArchitecture({
+          projectName: sessionResult.projectName || diagram.projectName || '',
+          projectDescription: sessionResult.projectDescription,
+          classification: sessionResult.classification || null,
+          requirements: requirementsResult?.requirements || null,
+          scopeAnalysis: scopeResult?.scopeAnalysis || null,
+          technologyAnalysis: technologyResult?.technologyAnalysis || null,
+          roadmapAnalysis: roadmapResult?.roadmapAnalysis || null,
+        });
+        const arch = response.data?.architecture;
+        if (!arch) {
+          throw { code: 'AI_INVALID_RESPONSE' };
+        }
         if (arch.status === 'generated' && arch.mermaidSource) {
-          hydratedSourceRef.current = arch.mermaidSource;
+          const check = await renderMermaidDiagram(arch.mermaidSource, {
+            diagramTypeId: 'system',
+          });
+          if (!check.ok) {
+            setGenError({
+              message: `Generated diagram failed Mermaid validation: ${check.error.message} Try regenerating again.`,
+            });
+            return;
+          }
+          const validatedArch = {
+            ...arch,
+            mermaidSource: check.normalizedSource,
+            isManuallyEdited: false,
+          };
+          hydratedSourceRef.current = check.normalizedSource;
+          saveArchitectureResult(validatedArch);
           diagram.handleSelectType('system');
           if (sessionResult.projectName) diagram.setProjectName(sessionResult.projectName);
-          await diagram.handleApplySource(arch.mermaidSource);
-          setFeedback({ tone: 'ok', text: 'Architecture diagram generated' });
+          await diagram.handleApplySource(check.normalizedSource);
+          setFeedback({
+            tone: 'ok',
+            text: isAutoRepair
+              ? 'Invalid saved diagram repaired automatically'
+              : 'Architecture diagram generated',
+          });
         } else {
+          saveArchitectureResult({ ...arch, isManuallyEdited: false });
           setGenError({
             message:
               arch.summary || 'Insufficient project details to generate an architecture diagram.',
           });
         }
+      } catch (err) {
+        const formatted = formatAnalysisError(err);
+        setGenError(formatted);
+      } finally {
+        setIsGenerating(false);
       }
-    } catch (err) {
-      const formatted = formatAnalysisError(err);
-      setGenError(formatted);
-    } finally {
-      setIsGenerating(false);
+    },
+    [
+      architectureResult?.isManuallyEdited,
+      diagram,
+      isGenerating,
+      requirementsResult?.requirements,
+      roadmapResult?.roadmapAnalysis,
+      saveArchitectureResult,
+      scopeResult?.scopeAnalysis,
+      sessionResult,
+      technologyResult?.technologyAnalysis,
+    ]
+  );
+
+  // Repair legacy/invalid saved non-manual diagrams automatically (once per broken source).
+  useEffect(() => {
+    if (
+      diagram.status !== 'error' ||
+      !architectureResult?.mermaidSource ||
+      architectureResult?.isManuallyEdited ||
+      !sessionResult?.projectDescription ||
+      isGenerating
+    ) {
+      return;
     }
+    const broken = architectureResult.mermaidSource;
+    if (autoRepairAttemptedRef.current === broken) {
+      return;
+    }
+    autoRepairAttemptedRef.current = broken;
+    handleGenerateFromProject({ skipConfirm: true, isAutoRepair: true });
   }, [
     architectureResult?.isManuallyEdited,
-    diagram,
+    architectureResult?.mermaidSource,
+    diagram.status,
+    handleGenerateFromProject,
     isGenerating,
-    requirementsResult?.requirements,
-    roadmapResult?.roadmapAnalysis,
-    saveArchitectureResult,
-    scopeResult?.scopeAnalysis,
-    sessionResult,
-    technologyResult?.technologyAnalysis,
+    sessionResult?.projectDescription,
   ]);
 
   const showFeedback = useCallback((tone, text) => {
@@ -143,7 +197,7 @@ export function ArchitectureWorkspace() {
     setDraftError(null);
   }, []);
 
-  const handleApplySource = useCallback(() => {
+  const handleApplySource = useCallback(async () => {
     const trimmed = draftSource.trim();
     if (!trimmed) {
       diagram.handleClearWorkspace();
@@ -158,9 +212,18 @@ export function ArchitectureWorkspace() {
       return;
     }
 
+    // Validate with Mermaid's actual parser before saving or overwriting the current valid diagram.
+    const rendered = await renderMermaidDiagram(validation.normalizedSource, {
+      diagramTypeId: diagram.diagramType,
+    });
+    if (!rendered.ok) {
+      setDraftError({ code: rendered.error.code, message: rendered.error.message });
+      return;
+    }
+
     setDraftError(null);
-    diagram.handleApplySource(draftSource);
-    hydratedSourceRef.current = draftSource;
+    await diagram.handleApplySource(rendered.normalizedSource);
+    hydratedSourceRef.current = rendered.normalizedSource;
     if (sessionResult?.projectDescription) {
       saveArchitectureResult({
         ...(architectureResult || {
@@ -170,7 +233,7 @@ export function ArchitectureWorkspace() {
           notes: [],
         }),
         status: 'generated',
-        mermaidSource: draftSource.trim(),
+        mermaidSource: rendered.normalizedSource,
         isManuallyEdited: true,
         updatedAt: new Date().toISOString(),
       });
@@ -275,7 +338,7 @@ export function ArchitectureWorkspace() {
               size="sm"
               variant="primary"
               disabled={isGenerating}
-              onClick={handleGenerateFromProject}
+              onClick={() => handleGenerateFromProject()}
             >
               {isGenerating
                 ? 'Generating…'

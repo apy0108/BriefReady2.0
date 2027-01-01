@@ -1,16 +1,18 @@
 import { getGeminiConfig } from '../config/env.js';
 import { flattenRequirements } from '../validators/ambiguitySchema.js';
 import {
-  ARCHITECTURE_RESPONSE_SCHEMA,
+  ARCHITECTURE_GEMINI_SCHEMA,
   validateArchitectureOutput,
 } from '../validators/architectureSchema.js';
 import { ARCHITECTURE_SYSTEM_INSTRUCTION, buildArchitecturePrompt } from './architecturePrompt.js';
 import { generateStructuredJson } from './geminiProvider.js';
 
-const ARCHITECTURE_MAX_OUTPUT_TOKENS = 1800;
+const ARCHITECTURE_MAX_OUTPUT_TOKENS = 2200;
 
 /**
  * Generates a project-specific Mermaid.js architecture diagram reusing the shared Gemini provider.
+ * Uses structured graph JSON (`nodes` + `edges`) compiled deterministically to valid Mermaid 13
+ * so unescaped quotes inside raw Mermaid strings can never truncate output.
  */
 export async function generateProjectArchitecture({
   projectName,
@@ -46,7 +48,7 @@ export async function generateProjectArchitecture({
     geminiConfig,
     systemInstruction: ARCHITECTURE_SYSTEM_INSTRUCTION,
     input,
-    schema: ARCHITECTURE_RESPONSE_SCHEMA,
+    schema: ARCHITECTURE_GEMINI_SCHEMA,
     maxOutputTokens: ARCHITECTURE_MAX_OUTPUT_TOKENS,
     fetchImpl,
     logger,

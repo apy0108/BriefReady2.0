@@ -91,16 +91,15 @@ export function useProjectReport() {
     const incoming = architectureResult?.mermaidSource || '';
     if (incoming && incoming !== archSourceRef.current) {
       archSourceRef.current = incoming;
-      setDraftOverrides((prev) => {
-        if (!prev.architecture || prev.architecture.mermaidSource === incoming) return prev;
-        const next = { ...prev };
+      if (draftOverrides.architecture && draftOverrides.architecture.mermaidSource !== incoming) {
+        const next = { ...draftOverrides };
         delete next.architecture;
         saveReportOverrides(reportKey, next);
         setSavedOverrides(next);
-        return next;
-      });
+        setDraftOverrides(next);
+      }
     }
-  }, [architectureResult?.mermaidSource, reportKey]);
+  }, [architectureResult?.mermaidSource, draftOverrides, reportKey]);
 
   // Warn user before closing/refreshing tab with unsaved report edits.
   useEffect(() => {
@@ -211,47 +210,123 @@ export function useProjectReport() {
     };
   }, [activeMermaidSource]);
 
-  const handleGenerateArchitecture = useCallback(async () => {
-    if (isGeneratingArch || !sessionResult?.projectDescription) return;
-    setIsGeneratingArch(true);
-    setArchGenError(null);
-    try {
-      const response = await generateArchitecture({
-        projectName: sessionResult.projectName || '',
-        projectDescription: sessionResult.projectDescription,
-        classification: sessionResult.classification || null,
-        requirements: requirementsResult?.requirements || null,
-        scopeAnalysis: scopeResult?.scopeAnalysis || null,
-        technologyAnalysis: technologyResult?.technologyAnalysis || null,
-        roadmapAnalysis: roadmapResult?.roadmapAnalysis || null,
-      });
-      const arch = response.data?.architecture;
-      if (arch) {
-        saveArchitectureResult(arch);
-        // Clear stale manual mermaidSource override when user intentionally regenerates.
-        setDraftOverrides((prev) => {
-          if (!prev.architecture) return prev;
-          const next = { ...prev };
-          delete next.architecture;
-          saveReportOverrides(reportKey, next);
-          setSavedOverrides(next);
-          return next;
-        });
+  const autoRepairAttemptedRef = useRef('');
+
+  const handleGenerateArchitecture = useCallback(
+    async ({ skipConfirm = false, isAutoRepair = false } = {}) => {
+      if (isGeneratingArch || !sessionResult?.projectDescription) return;
+      const isManual =
+        Boolean(report.sections.architecture?.isManuallyEdited) ||
+        Boolean(architectureResult?.isManuallyEdited);
+      if (
+        !skipConfirm &&
+        isManual &&
+        !window.confirm('Regenerating will replace your manually edited diagram. Continue?')
+      ) {
+        return;
       }
-    } catch (err) {
-      setArchGenError(formatAnalysisError(err));
-    } finally {
-      setIsGeneratingArch(false);
+      setIsGeneratingArch(true);
+      setArchGenError(null);
+      try {
+        const response = await generateArchitecture({
+          projectName: sessionResult.projectName || '',
+          projectDescription: sessionResult.projectDescription,
+          classification: sessionResult.classification || null,
+          requirements: requirementsResult?.requirements || null,
+          scopeAnalysis: scopeResult?.scopeAnalysis || null,
+          technologyAnalysis: technologyResult?.technologyAnalysis || null,
+          roadmapAnalysis: roadmapResult?.roadmapAnalysis || null,
+        });
+        const arch = response.data?.architecture;
+        if (!arch) {
+          throw { code: 'AI_INVALID_RESPONSE' };
+        }
+        if (arch.status === 'generated' && arch.mermaidSource) {
+          const check = await renderMermaidDiagram(arch.mermaidSource, {
+            diagramTypeId: 'system',
+          });
+          if (!check.ok) {
+            setArchGenError({
+              message: `Generated diagram failed Mermaid validation: ${check.error.message} Try regenerating again.`,
+            });
+            return;
+          }
+          const validatedArch = {
+            ...arch,
+            mermaidSource: check.normalizedSource,
+            isManuallyEdited: false,
+          };
+          archSourceRef.current = check.normalizedSource;
+          saveArchitectureResult(validatedArch);
+          setDiagramRendered({
+            svg: check.svg,
+            width: check.width,
+            height: check.height,
+          });
+          setDiagramStatus('ready');
+          setDiagramError(null);
+          // Clear stale manual mermaidSource override when user intentionally regenerates or auto-repairs.
+          if (draftOverrides.architecture) {
+            const next = { ...draftOverrides };
+            delete next.architecture;
+            saveReportOverrides(reportKey, next);
+            setSavedOverrides(next);
+            setDraftOverrides(next);
+          }
+          if (isAutoRepair) {
+            setSaveMessage('Invalid saved architecture diagram was repaired automatically.');
+          }
+        } else {
+          saveArchitectureResult({ ...arch, isManuallyEdited: false });
+        }
+      } catch (err) {
+        setArchGenError(formatAnalysisError(err));
+      } finally {
+        setIsGeneratingArch(false);
+      }
+    },
+    [
+      architectureResult?.isManuallyEdited,
+      draftOverrides,
+      isGeneratingArch,
+      report.sections.architecture?.isManuallyEdited,
+      reportKey,
+      requirementsResult?.requirements,
+      roadmapResult?.roadmapAnalysis,
+      saveArchitectureResult,
+      scopeResult?.scopeAnalysis,
+      sessionResult,
+      technologyResult?.technologyAnalysis,
+    ]
+  );
+
+  // Automatically repair invalid saved non-manual diagrams (once per unique broken source).
+  useEffect(() => {
+    const isManual =
+      Boolean(report.sections.architecture?.isManuallyEdited) ||
+      Boolean(architectureResult?.isManuallyEdited);
+    if (
+      diagramStatus !== 'error' ||
+      !activeMermaidSource.trim() ||
+      isManual ||
+      !sessionResult?.projectDescription ||
+      isGeneratingArch
+    ) {
+      return;
     }
+    if (autoRepairAttemptedRef.current === activeMermaidSource) {
+      return;
+    }
+    autoRepairAttemptedRef.current = activeMermaidSource;
+    handleGenerateArchitecture({ skipConfirm: true, isAutoRepair: true });
   }, [
+    activeMermaidSource,
+    architectureResult?.isManuallyEdited,
+    diagramStatus,
+    handleGenerateArchitecture,
     isGeneratingArch,
-    reportKey,
-    requirementsResult?.requirements,
-    roadmapResult?.roadmapAnalysis,
-    saveArchitectureResult,
-    scopeResult?.scopeAnalysis,
-    sessionResult,
-    technologyResult?.technologyAnalysis,
+    report.sections.architecture?.isManuallyEdited,
+    sessionResult?.projectDescription,
   ]);
 
   const handleApplyMermaidSource = useCallback(
@@ -265,6 +340,7 @@ export function useProjectReport() {
         return { ok: false, message: rendered.error.message };
       }
       // Valid — sync to both ClassificationContext (Architecture workspace) and report overrides.
+      archSourceRef.current = validation.normalizedSource;
       setDiagramRendered({ svg: rendered.svg, width: rendered.width, height: rendered.height });
       setDiagramStatus('ready');
       setDiagramError(null);

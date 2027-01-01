@@ -1,25 +1,91 @@
 import { AppError, ErrorCodes } from '../utils/errors.js';
 import { flattenRequirements } from './ambiguitySchema.js';
 import { validateClassifyRequest } from './classificationSchema.js';
+import {
+  ALLOWED_MERMAID_HEADERS,
+  compileFlowchartFromGraph,
+  validateMermaidSyntax,
+} from './mermaidValidator.js';
 
 export const ARCHITECTURE_STATUSES = Object.freeze(['generated', 'insufficient_information']);
-export const ALLOWED_MERMAID_HEADERS = Object.freeze([
-  'flowchart',
-  'graph',
-  'sequencediagram',
-  'erdiagram',
-]);
+export { ALLOWED_MERMAID_HEADERS };
 
 const STATUS_SET = new Set(ARCHITECTURE_STATUSES);
-const DANGEROUS_PATTERNS = [
-  /%%\{/i,
-  /<\s*script/i,
-  /<\s*iframe/i,
-  /<\s*foreignobject/i,
-  /\bon[a-z]+\s*=/i,
-  /javascript\s*:/i,
-  /\bclick\s+\S+\s+/i,
-];
+
+/**
+ * Gemini structured-output schema: emits structured nodes & edges instead of raw
+ * quote-heavy Mermaid syntax inside a JSON string (which previously caused Gemini
+ * structured decoding to terminate `mermaidSource` early at unescaped quotes).
+ */
+export const ARCHITECTURE_GEMINI_SCHEMA = Object.freeze({
+  type: 'object',
+  additionalProperties: false,
+  required: ['status', 'title', 'summary', 'direction', 'nodes', 'edges', 'components', 'notes'],
+  properties: {
+    status: { type: 'string', enum: [...ARCHITECTURE_STATUSES] },
+    title: { type: 'string' },
+    summary: { type: 'string' },
+    direction: { type: 'string', enum: ['TD', 'LR'] },
+    nodes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'label', 'shape', 'group'],
+        properties: {
+          id: {
+            type: 'string',
+            description:
+              'Short alphanumeric/underscore node ID (e.g. teacher_portal, api_service).',
+          },
+          label: {
+            type: 'string',
+            description: 'Plain human-readable node label (no quotes, HTML, or brackets needed).',
+          },
+          shape: {
+            type: 'string',
+            enum: ['rect', 'rounded', 'database', 'decision', 'subroutine'],
+          },
+          group: {
+            type: 'string',
+            description: 'Optional logical layer/subgraph name, or empty string if ungrouped.',
+          },
+        },
+      },
+    },
+    edges: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['from', 'to', 'label'],
+        properties: {
+          from: { type: 'string', description: 'Exact node id of the source node.' },
+          to: { type: 'string', description: 'Exact node id of the target node.' },
+          label: {
+            type: 'string',
+            description: 'Short directional action label (or empty string).',
+          },
+        },
+      },
+    },
+    components: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['name', 'role', 'technology', 'relatedRequirementIds'],
+        properties: {
+          name: { type: 'string' },
+          role: { type: 'string' },
+          technology: { type: 'string' },
+          relatedRequirementIds: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    },
+    notes: { type: 'array', items: { type: 'string' } },
+  },
+});
 
 export const ARCHITECTURE_RESPONSE_SCHEMA = Object.freeze({
   type: 'object',
@@ -125,28 +191,30 @@ export function validateArchitectureOutput(raw, { knownRequirementIds = new Set(
     errors.push('Invalid architecture summary.');
   }
 
-  const source =
-    typeof raw.mermaidSource === 'string' ? raw.mermaidSource.replace(/\r\n/g, '\n').trim() : '';
+  let finalMermaidSource = '';
 
   if (raw.status === 'generated') {
-    if (!source) {
-      errors.push('mermaidSource is required when status is "generated".');
-    } else if (source.length > 15000) {
-      errors.push('mermaidSource exceeds the maximum allowed length.');
-    } else {
-      for (const pattern of DANGEROUS_PATTERNS) {
-        if (pattern.test(source)) {
-          errors.push('mermaidSource contains disallowed directives or unsafe HTML/JS.');
-          break;
-        }
+    const hasStructuredGraph = Array.isArray(raw.nodes) && raw.nodes.length > 0;
+
+    if (hasStructuredGraph) {
+      const compiled = compileFlowchartFromGraph({
+        direction: raw.direction || 'TD',
+        nodes: raw.nodes,
+        edges: Array.isArray(raw.edges) ? raw.edges : [],
+      });
+      if (!compiled.valid || !compiled.mermaidSource) {
+        errors.push(
+          ...(compiled.errors.length ? compiled.errors : ['Failed to compile Mermaid graph.'])
+        );
+      } else {
+        finalMermaidSource = compiled.mermaidSource;
       }
-      const firstMeaningfulLine = source
-        .split('\n')
-        .map((l) => l.trim())
-        .find((l) => l && !l.startsWith('%%'));
-      const header = firstMeaningfulLine?.split(/\s+/)[0]?.toLowerCase() || '';
-      if (!ALLOWED_MERMAID_HEADERS.includes(header)) {
-        errors.push(`Unsupported Mermaid diagram header "${header}".`);
+    } else {
+      const check = validateMermaidSyntax(raw.mermaidSource);
+      if (!check.valid) {
+        errors.push(...check.errors);
+      } else {
+        finalMermaidSource = check.normalizedSource;
       }
     }
   }
@@ -195,7 +263,7 @@ export function validateArchitectureOutput(raw, { knownRequirementIds = new Set(
     status: raw.status,
     title: raw.title.trim(),
     summary: raw.summary.trim(),
-    mermaidSource: raw.status === 'generated' ? source : '',
+    mermaidSource: raw.status === 'generated' ? finalMermaidSource : '',
     components,
     notes,
   };

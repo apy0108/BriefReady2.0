@@ -130,4 +130,31 @@ describe('diagramValidator', () => {
     assert.equal(result.valid, false);
     assert.equal(result.code, 'DIAGRAM_TYPE_MISMATCH');
   });
+
+  it('strips accidental markdown code fences before validation', () => {
+    const fenced = '```mermaid\nflowchart TD\n  A["Teacher Portal"] --> B["API Service"]\n```';
+    const result = validateDiagramSource(fenced, 'system');
+    assert.equal(result.valid, true);
+    assert.equal(
+      result.normalizedSource,
+      'flowchart TD\n  A["Teacher Portal"] --> B["API Service"]'
+    );
+  });
+
+  it('rejects truncated node labels, unclosed quotes, unclosed edge labels, and unquoted parens', () => {
+    assert.equal(validateDiagramSource('flowchart TD\n  Teacher[', 'system').code, 'SYNTAX_ERROR');
+    assert.equal(
+      validateDiagramSource('flowchart TD\n  A["Teacher Portal', 'system').code,
+      'SYNTAX_ERROR'
+    );
+    assert.equal(
+      validateDiagramSource('flowchart TD\n  A["Teacher"] -->|"Send B', 'system').code,
+      'SYNTAX_ERROR'
+    );
+    assert.equal(
+      validateDiagramSource('flowchart TD\n  A[Teacher (Web)] --> B["API"]', 'system').code,
+      'SYNTAX_ERROR'
+    );
+    assert.equal(validateDiagramSource('flowchart TD', 'system').code, 'SYNTAX_ERROR');
+  });
 });
