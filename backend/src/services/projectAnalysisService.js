@@ -11,7 +11,7 @@ import {
   PROJECT_ANALYSIS_SYSTEM_INSTRUCTION,
 } from './projectAnalysisPrompt.js';
 
-const PROJECT_ANALYSIS_MAX_OUTPUT_TOKENS = 6500;
+const PROJECT_ANALYSIS_MAX_OUTPUT_TOKENS = 4500;
 
 function collectIds(list, key = 'id') {
   const set = new Set();
@@ -25,12 +25,11 @@ function collectIds(list, key = 'id') {
 }
 
 /**
- * Generates Phase 10 complexity, feasibility, risk register/matrix, and INR budget analysis.
+ * Generates Phase 10 complexity, feasibility, and key feasibility considerations.
  */
 export async function analyzeProjectComprehensive({
   projectName,
   projectDescription,
-  currency = 'INR',
   classification = null,
   requirements = null,
   flatRequirements = null,
@@ -65,7 +64,6 @@ export async function analyzeProjectComprehensive({
   const input = buildProjectAnalysisPrompt({
     projectName,
     projectDescription,
-    currency,
     classification,
     flatRequirements: flattened.items,
     ambiguityAnalysis,
@@ -94,7 +92,6 @@ export async function analyzeProjectComprehensive({
 
   const projectAnalysis = calculateProjectAnalysis(validated, {
     timelineAnalysis,
-    currencyOverride: currency,
   });
 
   return {

@@ -253,12 +253,11 @@ export function generateRoadmap({
 }
 
 /**
- * Calls the backend Phase 10 risk, feasibility, complexity & budget analysis endpoint.
+ * Calls the backend Phase 10 complexity & feasibility analysis endpoint.
  */
 export function analyzeProject({
   projectName = '',
   projectDescription,
-  currency = 'INR',
   classification = null,
   requirements = null,
   ambiguityAnalysis = null,
@@ -278,7 +277,6 @@ export function analyzeProject({
     body: JSON.stringify({
       projectName: projectName.trim(),
       projectDescription: projectDescription.trim(),
-      currency,
       ...(classification
         ? {
             classification: {

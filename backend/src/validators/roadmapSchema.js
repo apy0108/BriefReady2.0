@@ -11,9 +11,16 @@ export const DECISION_STATUSES = Object.freeze([
   'Resolved',
 ]);
 
+export const DECISION_CATEGORIES = Object.freeze([
+  'Client decision',
+  'External dependency',
+  'Technical prerequisite',
+]);
+
 const UNIT_SET = new Set(DURATION_UNITS);
 const PRIORITY_SET = new Set(ROADMAP_PRIORITIES);
 const DECISION_STATUS_SET = new Set(DECISION_STATUSES);
+const DECISION_CATEGORY_SET = new Set(DECISION_CATEGORIES);
 
 export const ROADMAP_RESPONSE_SCHEMA = Object.freeze({
   type: 'object',
@@ -150,6 +157,8 @@ export const ROADMAP_RESPONSE_SCHEMA = Object.freeze({
         required: [
           'id',
           'description',
+          'category',
+          'relatedDecisionId',
           'affectedMilestoneId',
           'affectedTaskIds',
           'status',
@@ -159,6 +168,8 @@ export const ROADMAP_RESPONSE_SCHEMA = Object.freeze({
         properties: {
           id: { type: 'string' },
           description: { type: 'string' },
+          category: { type: 'string', enum: [...DECISION_CATEGORIES] },
+          relatedDecisionId: { type: ['string', 'null'] },
           affectedMilestoneId: { type: ['string', 'null'] },
           affectedTaskIds: { type: 'array', items: { type: 'string' } },
           status: { type: 'string', enum: [...DECISION_STATUSES] },
@@ -175,6 +186,7 @@ export const ROADMAP_RESPONSE_SCHEMA = Object.freeze({
         required: [
           'id',
           'description',
+          'category',
           'affectedMilestoneId',
           'affectedTaskIds',
           'status',
@@ -184,6 +196,7 @@ export const ROADMAP_RESPONSE_SCHEMA = Object.freeze({
         properties: {
           id: { type: 'string' },
           description: { type: 'string' },
+          category: { type: 'string', enum: [...DECISION_CATEGORIES] },
           affectedMilestoneId: { type: ['string', 'null'] },
           affectedTaskIds: { type: 'array', items: { type: 'string' } },
           status: { type: 'string', enum: [...DECISION_STATUSES] },
@@ -593,7 +606,7 @@ export function validateRoadmapOutput(
     })
     .filter(Boolean);
 
-  function validateIssueList(list, sectionName) {
+  function validateIssueList(list, sectionName, defaultCategory) {
     const seen = new Set();
     return (Array.isArray(list) ? list : [])
       .map((item) => {
@@ -620,6 +633,18 @@ export function validateRoadmapOutput(
           }
         }
 
+        const rawCategory = item.category ?? defaultCategory;
+        if (!DECISION_CATEGORY_SET.has(rawCategory)) {
+          errors.push(`${sectionName}.${id}: invalid category "${rawCategory}".`);
+        }
+
+        const relatedDecisionId =
+          sectionName === 'externalDependencies' &&
+          typeof item.relatedDecisionId === 'string' &&
+          item.relatedDecisionId.trim()
+            ? item.relatedDecisionId.trim()
+            : null;
+
         if (!isNonEmptyString(item.description, 320))
           errors.push(`${sectionName}.${id}: invalid description.`);
         if (!DECISION_STATUS_SET.has(item.status))
@@ -632,6 +657,8 @@ export function validateRoadmapOutput(
         return {
           id,
           description: String(item.description || '').trim(),
+          category: DECISION_CATEGORY_SET.has(rawCategory) ? rawCategory : defaultCategory,
+          ...(sectionName === 'externalDependencies' ? { relatedDecisionId } : {}),
           affectedMilestoneId: affectedMs,
           affectedTaskIds: validateRefs(
             item.affectedTaskIds,
@@ -648,8 +675,16 @@ export function validateRoadmapOutput(
       .filter(Boolean);
   }
 
-  const externalDependencies = validateIssueList(raw.externalDependencies, 'externalDependencies');
-  const unresolvedDecisions = validateIssueList(raw.unresolvedDecisions, 'unresolvedDecisions');
+  const externalDependencies = validateIssueList(
+    raw.externalDependencies,
+    'externalDependencies',
+    'External dependency'
+  );
+  const unresolvedDecisions = validateIssueList(
+    raw.unresolvedDecisions,
+    'unresolvedDecisions',
+    'Client decision'
+  );
   const scheduleNotes = cleanStringArray(raw.scheduleNotes, errors, 'scheduleNotes', {
     min: 0,
     max: 10,

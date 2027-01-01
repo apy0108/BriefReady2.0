@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import worker from '../index.js';
 import { generateProjectRoadmap } from '../services/roadmapAnalyzer.js';
-import { detectDependencyCycle, finalizeRoadmapSchedule } from '../services/roadmapScheduler.js';
+import {
+  detectDependencyCycle,
+  finalizeRoadmapSchedule,
+  reconcileDecisionsAndDependencies,
+} from '../services/roadmapScheduler.js';
 import { validateRoadmapOutput, validateRoadmapRequest } from '../validators/roadmapSchema.js';
 
 const SAMPLE_REQUIREMENTS = {
@@ -196,6 +200,77 @@ describe('roadmapScheduler', () => {
     assert.deepEqual(finalized.validation.unmappedDeliverables, ['DEL-003']);
     assert.equal(finalized.validation.warnings.length, 1);
     assert.equal(finalized.validation.hasCircularDependencies, false);
+  });
+
+  it('deduplicates overlapping decisions and external prerequisites into canonical records', () => {
+    const reconciled = reconcileDecisionsAndDependencies(
+      [
+        {
+          id: 'DEC-001',
+          description: 'Weather Data Provider and Scope Selection',
+          category: 'Client decision',
+          affectedMilestoneId: 'MS-001',
+          affectedTaskIds: ['RD-001'],
+          status: 'Pending decision',
+          requiredAction: 'Select weather API provider.',
+          scheduleImpact: 'Blocks weather integration.',
+        },
+        {
+          id: 'DEC-002',
+          description: 'Disease Identification Mechanism Selection',
+          category: 'Client decision',
+          affectedMilestoneId: 'MS-002',
+          affectedTaskIds: ['RD-002'],
+          status: 'Pending decision',
+          requiredAction: 'Choose ML model or rules approach.',
+          scheduleImpact: 'Blocks disease module.',
+        },
+      ],
+      [
+        {
+          id: 'EXT-001',
+          description: 'Weather Data Provider and API Access Setup',
+          category: 'External dependency',
+          relatedDecisionId: null,
+          affectedMilestoneId: 'MS-001',
+          affectedTaskIds: ['RD-001', 'RD-003'],
+          status: 'External prerequisite',
+          requiredAction: 'Provision API credentials.',
+          scheduleImpact: 'Delays integration testing.',
+        },
+        {
+          id: 'EXT-002',
+          description: 'Disease Identification Mechanism',
+          category: 'External dependency',
+          relatedDecisionId: 'DEC-002',
+          affectedMilestoneId: 'MS-002',
+          affectedTaskIds: ['RD-002'],
+          status: 'External prerequisite',
+          requiredAction: 'Prepare model dataset.',
+          scheduleImpact: 'Delays AI validation.',
+        },
+        {
+          id: 'EXT-003',
+          description: 'Play Store Developer Account Approval',
+          category: 'External dependency',
+          relatedDecisionId: null,
+          affectedMilestoneId: 'MS-003',
+          affectedTaskIds: ['RD-004'],
+          status: 'External prerequisite',
+          requiredAction: 'Verify store account.',
+          scheduleImpact: 'Blocks store submission.',
+        },
+      ]
+    );
+
+    assert.equal(reconciled.unresolvedDecisions.length, 2);
+    assert.equal(reconciled.externalDependencies.length, 1);
+    assert.equal(reconciled.counts.totalCanonicalItems, 3);
+    assert.equal(reconciled.counts.linkedPrerequisiteCount, 2);
+    assert.deepEqual(reconciled.unresolvedDecisions[0].affectedTaskIds, ['RD-001', 'RD-003']);
+    assert.equal(reconciled.unresolvedDecisions[0].linkedPrerequisites[0].id, 'EXT-001');
+    assert.equal(reconciled.unresolvedDecisions[1].linkedPrerequisites[0].id, 'EXT-002');
+    assert.equal(reconciled.externalDependencies[0].id, 'EXT-003');
   });
 });
 

@@ -49,6 +49,177 @@ export function detectDependencyCycle(nodes, idKey, depsKey) {
   return null;
 }
 
+const ISSUE_STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'that',
+  'this',
+  'selection',
+  'select',
+  'choice',
+  'choose',
+  'setup',
+  'access',
+  'api',
+  'scope',
+  'mechanism',
+  'decision',
+  'pending',
+  'required',
+  'confirm',
+  'confirmation',
+  'provider',
+  'integration',
+  'service',
+  'using',
+]);
+
+function significantTokens(text) {
+  return new Set(
+    String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && !ISSUE_STOP_WORDS.has(w))
+  );
+}
+
+function tokenOverlapRatio(aText, bText) {
+  const a = significantTokens(aText);
+  const b = significantTokens(bText);
+  if (a.size === 0 || b.size === 0) return 0;
+  let shared = 0;
+  for (const tok of a) {
+    if (b.has(tok)) shared += 1;
+  }
+  return shared / Math.min(a.size, b.size);
+}
+
+function mergeUnique(a = [], b = []) {
+  const out = [...a];
+  for (const item of b) {
+    if (item && !out.includes(item)) out.push(item);
+  }
+  return out;
+}
+
+/**
+ * Reconciles unresolved decisions and external dependencies into canonical records:
+ * - Explicitly linked external prerequisites (relatedDecisionId) nest under that decision.
+ * - Near-duplicate external entries matching a canonical decision (token overlap >= 0.7)
+ *   nest as linkedPrerequisites instead of rendering as duplicate top-level rows.
+ * - Near-duplicate records within the same list merge while preserving all task/milestone refs.
+ */
+export function reconcileDecisionsAndDependencies(rawDecisions = [], rawExternalDeps = []) {
+  const canonicalDecisions = [];
+  for (const raw of rawDecisions) {
+    const match = canonicalDecisions.find(
+      (d) => tokenOverlapRatio(d.description, raw.description) >= 0.8
+    );
+    if (match) {
+      match.affectedTaskIds = mergeUnique(match.affectedTaskIds, raw.affectedTaskIds);
+      if (raw.affectedMilestoneId) {
+        match.affectedMilestoneIds = mergeUnique(match.affectedMilestoneIds, [
+          raw.affectedMilestoneId,
+        ]);
+      }
+      if (
+        !match.description.includes(raw.description) &&
+        raw.description.length > match.description.length
+      ) {
+        match.description = raw.description;
+      }
+      continue;
+    }
+    canonicalDecisions.push({
+      ...raw,
+      category: raw.category || 'Client decision',
+      affectedMilestoneIds: raw.affectedMilestoneId ? [raw.affectedMilestoneId] : [],
+      affectedTaskIds: mergeUnique([], raw.affectedTaskIds),
+      linkedPrerequisites: [],
+    });
+  }
+
+  const byDecisionId = new Map(canonicalDecisions.map((d) => [d.id, d]));
+  const standaloneExternal = [];
+  let linkedPrerequisiteCount = 0;
+
+  for (const ext of rawExternalDeps) {
+    let target = ext.relatedDecisionId ? byDecisionId.get(ext.relatedDecisionId) : null;
+    if (!target) {
+      target =
+        canonicalDecisions.find((d) => tokenOverlapRatio(d.description, ext.description) >= 0.7) ||
+        null;
+    }
+
+    if (target) {
+      target.affectedTaskIds = mergeUnique(target.affectedTaskIds, ext.affectedTaskIds);
+      if (ext.affectedMilestoneId) {
+        target.affectedMilestoneIds = mergeUnique(target.affectedMilestoneIds, [
+          ext.affectedMilestoneId,
+        ]);
+      }
+      const alreadyLinked = target.linkedPrerequisites.some(
+        (p) => p.id === ext.id || tokenOverlapRatio(p.description, ext.description) >= 0.85
+      );
+      if (!alreadyLinked) {
+        target.linkedPrerequisites.push({
+          id: ext.id,
+          description: ext.description,
+          category: ext.category || 'External dependency',
+          status: ext.status,
+          requiredAction: ext.requiredAction,
+          scheduleImpact: ext.scheduleImpact,
+          affectedMilestoneId: ext.affectedMilestoneId || null,
+          affectedTaskIds: mergeUnique([], ext.affectedTaskIds),
+        });
+        linkedPrerequisiteCount += 1;
+      }
+      continue;
+    }
+
+    const dupExt = standaloneExternal.find(
+      (e) => tokenOverlapRatio(e.description, ext.description) >= 0.8
+    );
+    if (dupExt) {
+      dupExt.affectedTaskIds = mergeUnique(dupExt.affectedTaskIds, ext.affectedTaskIds);
+      if (ext.affectedMilestoneId) {
+        dupExt.affectedMilestoneIds = mergeUnique(dupExt.affectedMilestoneIds, [
+          ext.affectedMilestoneId,
+        ]);
+      }
+      continue;
+    }
+
+    standaloneExternal.push({
+      ...ext,
+      category: ext.category || 'External dependency',
+      affectedMilestoneIds: ext.affectedMilestoneId ? [ext.affectedMilestoneId] : [],
+      affectedTaskIds: mergeUnique([], ext.affectedTaskIds),
+    });
+  }
+
+  const allCanonical = [...canonicalDecisions, ...standaloneExternal];
+  const technicalPrerequisiteCount = allCanonical.filter(
+    (item) => item.category === 'Technical prerequisite'
+  ).length;
+
+  return {
+    unresolvedDecisions: canonicalDecisions,
+    externalDependencies: standaloneExternal,
+    counts: {
+      unresolvedDecisionCount: canonicalDecisions.length,
+      externalDependencyCount: standaloneExternal.length,
+      technicalPrerequisiteCount,
+      linkedPrerequisiteCount,
+      totalCanonicalItems: allCanonical.length,
+    },
+  };
+}
+
 /**
  * Extracts a numeric week value from a relative period label like "Week 1" or "Week 2.5".
  */
@@ -152,6 +323,11 @@ export function finalizeRoadmapSchedule(
     );
   }
 
+  const reconciledIssues = reconcileDecisionsAndDependencies(
+    validated.unresolvedDecisions,
+    validated.externalDependencies
+  );
+
   // Preserve Phase 8 baseline estimates explicitly.
   const p8Expected = timelineAnalysis?.overallEstimate?.expected;
   const p8Effort = timelineAnalysis?.effortSummary;
@@ -176,8 +352,8 @@ export function finalizeRoadmapSchedule(
     milestones: scheduledMilestones,
     tasks: enrichedTasks,
     parallelWorkGroups: validated.parallelWorkGroups,
-    externalDependencies: validated.externalDependencies,
-    unresolvedDecisions: validated.unresolvedDecisions,
+    externalDependencies: reconciledIssues.externalDependencies,
+    unresolvedDecisions: reconciledIssues.unresolvedDecisions,
     scheduleNotes: validated.scheduleNotes,
     gantt: {
       totalWeeks,
@@ -202,8 +378,11 @@ export function finalizeRoadmapSchedule(
       taskCount: enrichedTasks.length,
       deliverableCount: mappedDeliverables.size,
       parallelGroupCount: validated.parallelWorkGroups.length,
-      unresolvedDecisionCount: validated.unresolvedDecisions.length,
-      externalDependencyCount: validated.externalDependencies.length,
+      unresolvedDecisionCount: reconciledIssues.counts.unresolvedDecisionCount,
+      externalDependencyCount: reconciledIssues.counts.externalDependencyCount,
+      technicalPrerequisiteCount: reconciledIssues.counts.technicalPrerequisiteCount,
+      linkedPrerequisiteCount: reconciledIssues.counts.linkedPrerequisiteCount,
+      totalDecisionAndDependencyItems: reconciledIssues.counts.totalCanonicalItems,
       additionalTaskCount: additionalTasks.length,
     },
   };

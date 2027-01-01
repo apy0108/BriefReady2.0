@@ -22,7 +22,7 @@ export const STAGE_LABELS = Object.freeze({
   technology: 'Technology Recommendations',
   timeline: 'Timeline & Effort Estimation',
   roadmap: 'Development Roadmap',
-  projectAnalysis: 'Risk, Feasibility & Budget',
+  projectAnalysis: 'Complexity & Feasibility',
 });
 
 export const STAGE_DEPENDENCIES = Object.freeze({
@@ -127,8 +127,8 @@ export const ANALYSIS_SECTIONS = Object.freeze([
   },
   {
     id: 'project-analysis',
-    label: 'Risk, Feasibility & Budget',
-    shortLabel: 'Risk & Budget',
+    label: 'Complexity & Feasibility',
+    shortLabel: 'Feasibility',
     route: '/workspace/project-analysis',
     phase: 10,
     stageKey: 'projectAnalysis',

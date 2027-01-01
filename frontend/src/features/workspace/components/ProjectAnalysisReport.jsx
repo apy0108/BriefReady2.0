@@ -1,25 +1,7 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
-import { Card, CardBody, CardHeader } from '../../../components/ui/Card.jsx';
+import { Card, CardBody } from '../../../components/ui/Card.jsx';
 import { CollapsibleSection } from '../../../components/ui/CollapsibleSection.jsx';
-
-function formatCurrency(amount, currency = 'INR') {
-  const num = Number(amount || 0);
-  const symbol =
-    currency === 'INR' ? '₹' : currency === 'USD' ? '$' : currency === 'EUR' ? '€' : '£';
-  try {
-    return `${symbol}${num.toLocaleString(currency === 'INR' ? 'en-IN' : 'en-US')}`;
-  } catch {
-    return `${symbol}${num}`;
-  }
-}
-
-function getSeverityTone(severity) {
-  if (severity === 'Critical' || severity === 'High') return 'error';
-  if (severity === 'Medium') return 'warn';
-  return 'active';
-}
 
 function getFeasibilityTone(classification) {
   if (classification === 'Feasible') return 'active';
@@ -50,93 +32,11 @@ function RefTags({ ids, label }) {
   );
 }
 
-function RiskMatrix({ matrix }) {
-  if (!Array.isArray(matrix) || matrix.length === 0) return null;
-
-  return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[460px] space-y-1.5">
-        <div className="grid grid-cols-[90px_repeat(5,minmax(0,1fr))] gap-1.5 text-[11px] text-slate-500">
-          <span className="font-medium">Likelihood \ Impact</span>
-          {[1, 2, 3, 4, 5].map((imp) => (
-            <span key={imp} className="text-center font-medium">
-              I{imp}
-            </span>
-          ))}
-        </div>
-
-        {matrix.map((row) => {
-          const likelihood = row[0]?.likelihood;
-          return (
-            <div key={likelihood} className="grid grid-cols-[90px_repeat(5,minmax(0,1fr))] gap-1.5">
-              <div className="flex items-center text-[11px] font-medium text-slate-600">
-                L{likelihood}
-              </div>
-              {row.map((cell) => {
-                const bg =
-                  cell.severity === 'Critical'
-                    ? 'bg-rose-100 border-rose-200 text-rose-900'
-                    : cell.severity === 'High'
-                      ? 'bg-amber-100 border-amber-200 text-amber-900'
-                      : cell.severity === 'Medium'
-                        ? 'bg-slate-100 border-slate-200 text-slate-800'
-                        : 'bg-emerald-50 border-emerald-200 text-emerald-900';
-
-                return (
-                  <div
-                    key={`${cell.likelihood}-${cell.impact}`}
-                    className={`min-h-[48px] rounded border p-1.5 text-[10px] ${bg}`}
-                  >
-                    <div className="flex items-center justify-between font-mono font-medium">
-                      <span>{cell.score}</span>
-                      <span>{cell.severity[0]}</span>
-                    </div>
-                    {cell.riskIds.length > 0 && (
-                      <div className="mt-1 truncate font-mono text-[9px] opacity-90">
-                        {cell.riskIds.join(', ')}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
-        <p className="pt-1 text-[10px] text-slate-500">
-          L = Likelihood (1–5), I = Impact (1–5), Score = L × I (L: Low, M: Medium, H: High, C:
-          Critical).
-        </p>
-      </div>
-    </div>
-  );
-}
-
 export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded = false }) {
-  const [expandedRiskIds, setExpandedRiskIds] = useState(() => new Set());
-
   if (!projectAnalysis) return null;
 
-  const {
-    complexity = {},
-    feasibility = {},
-    risks = {},
-    budget = {},
-    baseline = {},
-    summary = {},
-  } = projectAnalysis;
-
-  const currency = budget.currency || summary.currency || 'INR';
-  const toggleRisk = (id) => {
-    setExpandedRiskIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const register = risks.register || [];
-  const severityCounts = risks.severityCounts || { Critical: 0, High: 0, Medium: 0, Low: 0 };
+  const { complexity = {}, feasibility = {}, considerations = [], baseline = {} } = projectAnalysis;
+  const economic = feasibility.economic || null;
 
   return (
     <article className={embedded ? 'space-y-6' : 'mx-auto max-w-5xl space-y-8'}>
@@ -145,13 +45,14 @@ export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded =
         <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1">
             <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-              Project Analysis
+              Complexity &amp; Feasibility
             </p>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
               {projectName || 'Untitled Project'}
             </h1>
             <p className="text-sm text-slate-600">
-              Understand your project&apos;s complexity, feasibility, risks and estimated budget.
+              Review technical, schedule, resource, and operational feasibility alongside weighted
+              project complexity.
             </p>
           </div>
 
@@ -165,10 +66,10 @@ export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded =
       )}
 
       {/* Overall Summary */}
-      <section aria-label="Overall project analysis summary">
+      <section aria-label="Overall complexity and feasibility summary">
         <Card>
           <CardBody className="p-6">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
               <div>
                 <dt className="text-xs text-slate-500">Complexity</dt>
                 <dd className="mt-1 text-xl font-semibold text-slate-900">
@@ -181,28 +82,18 @@ export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded =
                 <dd className="mt-1 text-xl font-semibold text-slate-900">
                   {feasibility.overallScore ?? 0}/100
                 </dd>
-                <div className="mt-0.5">
+                <p className="text-[11px] text-slate-500">{feasibility.category}</p>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Assessment</dt>
+                <dd className="mt-1.5">
                   <Badge tone={getFeasibilityTone(feasibility.classification)}>
                     {feasibility.classification}
                   </Badge>
-                </div>
-              </div>
-              <div>
-                <dt className="text-xs text-slate-500">Identified risks</dt>
-                <dd className="mt-1 text-xl font-semibold text-slate-900">
-                  {risks.totalRisks ?? register.length}
                 </dd>
-                <p className="text-[11px] text-slate-500">
-                  {summary.criticalAndHighRisks ?? severityCounts.Critical + severityCounts.High}{' '}
-                  critical/high
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {considerations.length} consideration{considerations.length === 1 ? '' : 's'}
                 </p>
-              </div>
-              <div>
-                <dt className="text-xs text-slate-500">Expected budget</dt>
-                <dd className="mt-1 text-xl font-semibold text-slate-900">
-                  {formatCurrency(budget.totals?.expected, currency)}
-                </dd>
-                <p className="text-[11px] text-slate-500">{budget.confidence} confidence</p>
               </div>
               <div>
                 <dt className="text-xs text-slate-500">Baseline duration</dt>
@@ -254,6 +145,43 @@ export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded =
               ))}
             </ul>
 
+            {(complexity.mainDrivers?.length > 0 ||
+              complexity.couldIncreaseComplexity?.length > 0 ||
+              complexity.couldReduceComplexity?.length > 0) && (
+              <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 text-xs sm:grid-cols-3">
+                {complexity.mainDrivers?.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold text-slate-800">Main Drivers</h3>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-600">
+                      {complexity.mainDrivers.map((item, idx) => (
+                        <li key={`md-${idx}`}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {complexity.couldIncreaseComplexity?.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold text-slate-800">Could Increase Complexity</h3>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-600">
+                      {complexity.couldIncreaseComplexity.map((item, idx) => (
+                        <li key={`inc-${idx}`}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {complexity.couldReduceComplexity?.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold text-slate-800">Could Reduce Complexity</h3>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-600">
+                      {complexity.couldReduceComplexity.map((item, idx) => (
+                        <li key={`dec-${idx}`}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
             {(complexity.components || []).length > 0 && (
               <div className="border-t border-slate-100 pt-4">
                 <h3 className="mb-2 text-xs font-semibold text-slate-800">
@@ -261,7 +189,7 @@ export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded =
                 </h3>
                 <ul className="divide-y divide-slate-100 text-xs">
                   {complexity.components.map((c, idx) => (
-                    <li key={`${c.name}-${idx}`} className="space-y-1 py-2.5">
+                    <li key={`${c.name}-${idx}`} className="space-y-1.5 py-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-medium text-slate-900">{c.name}</span>
                         <Badge tone="neutral">
@@ -269,6 +197,12 @@ export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded =
                         </Badge>
                       </div>
                       <p className="text-slate-600">{c.explanation}</p>
+                      {c.challenges?.length > 0 && (
+                        <p className="text-[11px] text-slate-500">
+                          <span className="font-medium text-slate-700">Challenges:</span>{' '}
+                          {c.challenges.join('; ')}
+                        </p>
+                      )}
                       <RefTags ids={c.relatedRequirementIds} label="Requirements" />
                     </li>
                   ))}
@@ -287,7 +221,7 @@ export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded =
         >
           <ul className="divide-y divide-slate-100 text-xs">
             {(feasibility.dimensions || []).map((dim) => (
-              <li key={dim.key} className="space-y-1.5 py-3.5 first:pt-1 last:pb-1">
+              <li key={dim.key} className="space-y-1.5 py-3.5 first:pt-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-slate-900">
                     {dim.label}{' '}
@@ -300,6 +234,18 @@ export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded =
                   </Badge>
                 </div>
                 <p className="leading-5 text-slate-700">{dim.explanation}</p>
+                {dim.evidence?.length > 0 && (
+                  <p className="text-[11px] text-slate-500">
+                    <span className="font-medium text-slate-700">Evidence:</span>{' '}
+                    {dim.evidence.join(' ')}
+                  </p>
+                )}
+                {dim.limitations?.length > 0 && (
+                  <p className="text-[11px] text-slate-500">
+                    <span className="font-medium text-slate-700">Limitations:</span>{' '}
+                    {dim.limitations.join(' ')}
+                  </p>
+                )}
                 {dim.recommendations?.length > 0 && (
                   <p className="text-[11px] text-slate-500">
                     <span className="font-medium text-slate-700">Recommendation:</span>{' '}
@@ -308,227 +254,79 @@ export function ProjectAnalysisReport({ projectAnalysis, projectName, embedded =
                 )}
               </li>
             ))}
+
+            {economic && (
+              <li className="space-y-1.5 py-3.5 last:pb-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">
+                    {economic.label || 'Economic feasibility'}
+                  </span>
+                  {economic.status === 'assessed' && typeof economic.score === 'number' ? (
+                    <Badge tone={getScoreTone(economic.score)}>
+                      {economic.score}/100 · {economic.category}
+                    </Badge>
+                  ) : (
+                    <Badge tone="planned">Requires further information</Badge>
+                  )}
+                </div>
+                <p className="leading-5 text-slate-700">{economic.explanation}</p>
+                {economic.recommendations?.length > 0 && (
+                  <p className="text-[11px] text-slate-500">
+                    <span className="font-medium text-slate-700">Recommendation:</span>{' '}
+                    {economic.recommendations.join(' ')}
+                  </p>
+                )}
+              </li>
+            )}
           </ul>
         </CollapsibleSection>
 
-        {/* Risk Section */}
-        <CollapsibleSection
-          title="Risk Register & 5×5 Matrix"
-          meta={`${severityCounts.Critical}C · ${severityCounts.High}H · ${severityCounts.Medium}M · ${severityCounts.Low}L`}
-          defaultOpen
-        >
-          <div className="space-y-6">
-            <RiskMatrix matrix={risks.matrix} />
-
-            {register.length === 0 ? (
-              <p className="text-xs text-slate-500">No significant risks flagged.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100 border-t border-slate-100 pt-2 text-xs">
-                {register.map((risk) => {
-                  const isOpen = expandedRiskIds.has(risk.id);
-                  return (
-                    <li key={risk.id} className="py-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleRisk(risk.id)}
-                        aria-expanded={isOpen}
-                        className="flex w-full flex-wrap items-start justify-between gap-2 text-left focus:outline-none focus-visible:underline"
-                      >
-                        <div className="space-y-0.5">
-                          <span className="font-mono text-[11px] text-slate-500">
-                            {isOpen ? '▾' : '▸'} {risk.id}
-                          </span>{' '}
-                          <span className="font-semibold text-slate-900">{risk.title}</span>
-                          <p className="text-[11px] text-slate-500">
-                            {risk.category} · L{risk.likelihood} × I{risk.impact} = {risk.riskScore}
-                          </p>
-                        </div>
-                        <Badge tone={getSeverityTone(risk.severity)}>{risk.severity}</Badge>
-                      </button>
-
-                      {isOpen && (
-                        <div className="mt-2.5 space-y-2 border-l-2 border-slate-200 pl-4 text-slate-700">
-                          <p className="leading-5">{risk.description}</p>
-                          <p>
-                            <span className="font-medium text-slate-800">Mitigation:</span>{' '}
-                            {risk.mitigation}
-                          </p>
-                          <p>
-                            <span className="font-medium text-slate-800">Contingency:</span>{' '}
-                            {risk.contingencyPlan}
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            Owner: {risk.ownerRole} · Status: {risk.status}
-                          </p>
-                          <div className="flex flex-wrap gap-3">
-                            <RefTags ids={risk.affectedMilestoneIds} label="Milestones" />
-                            <RefTags ids={risk.taskIds} label="Tasks" />
-                            <RefTags ids={risk.requirementIds} label="Req" />
-                          </div>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        </CollapsibleSection>
-
-        {/* Budget Section */}
-        <CollapsibleSection
-          title="Estimated Development Budget"
-          summary={budget.rateBasis}
-          meta={`${formatCurrency(budget.totals?.expected, currency)} expected (${currency})`}
-          defaultOpen
-        >
-          <div className="space-y-5 text-xs">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {[
-                ['Minimum', budget.totals?.minimum, false],
-                ['Expected', budget.totals?.expected, true],
-                ['Conservative', budget.totals?.conservative, false],
-              ].map(([label, value, primary]) => (
-                <Card key={label} className={primary ? 'border-slate-900/30' : ''}>
-                  <CardHeader className="py-2.5">
-                    <span className="text-[11px] font-medium text-slate-500">{label}</span>
-                  </CardHeader>
-                  <CardBody className="py-3">
-                    <p className="text-xl font-semibold text-slate-900">
-                      {formatCurrency(value, currency)}
-                    </p>
-                  </CardBody>
-                </Card>
+        {/* Key Feasibility Considerations */}
+        {considerations.length > 0 && (
+          <CollapsibleSection
+            title="Key Feasibility Considerations"
+            summary="Important technical, integration, schedule, and dependency factors to keep in view."
+            meta={`${considerations.length} item${considerations.length === 1 ? '' : 's'}`}
+            defaultOpen
+          >
+            <ul className="divide-y divide-slate-100 text-xs">
+              {considerations.map((item, idx) => (
+                <li key={`${item.topic}-${idx}`} className="space-y-1.5 py-3 first:pt-1 last:pb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-900">{item.topic}</span>
+                    <Badge tone="neutral">{item.category}</Badge>
+                  </div>
+                  <p className="leading-5 text-slate-700">{item.detail}</p>
+                  <p className="text-slate-600">
+                    <span className="font-medium text-slate-700">Recommendation:</span>{' '}
+                    {item.recommendation}
+                  </p>
+                  <div className="flex flex-wrap gap-3 pt-0.5">
+                    <RefTags ids={item.affectedMilestoneIds} label="Milestones" />
+                    <RefTags ids={item.taskIds} label="Tasks" />
+                    <RefTags ids={item.requirementIds} label="Req" />
+                    <RefTags ids={item.deliverableIds} label="Del" />
+                  </div>
+                </li>
               ))}
-            </div>
-
-            {budget.roleAllocations?.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] text-left">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-2 pr-4 font-medium">Role</th>
-                      <th className="py-2 pr-4 text-right font-medium">Hours</th>
-                      <th className="py-2 pr-4 text-right font-medium">Assumed rate/hr</th>
-                      <th className="py-2 text-right font-medium">Cost</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {budget.roleAllocations.map((r, idx) => (
-                      <tr key={`${r.role}-${idx}`}>
-                        <td className="py-2.5 pr-4 font-medium text-slate-900">{r.role}</td>
-                        <td className="py-2.5 pr-4 text-right font-mono text-slate-700">
-                          {r.hours}
-                        </td>
-                        <td className="py-2.5 pr-4 text-right font-mono text-slate-600">
-                          {formatCurrency(r.hourlyRate, currency)}
-                        </td>
-                        <td className="py-2.5 text-right font-mono font-medium text-slate-900">
-                          {formatCurrency(r.cost, currency)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="mt-2 text-[11px] text-slate-500">
-                  Allocated: {budget.allocatedHours} hrs vs Phase 8 baseline:{' '}
-                  {budget.phase8BaselineHours} hrs · Contingency ({budget.contingency?.percent}%):{' '}
-                  {formatCurrency(budget.contingency?.amount, currency)}
-                </p>
-              </div>
-            )}
-
-            {(budget.oneTimeInfrastructure?.items?.length > 0 ||
-              budget.recurringInfrastructure?.items?.length > 0) && (
-              <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
-                <div>
-                  <h3 className="font-semibold text-slate-900">One-Time Costs</h3>
-                  <ul className="mt-1.5 space-y-1 text-slate-600">
-                    {(budget.oneTimeInfrastructure?.items || []).map((i, idx) => (
-                      <li key={`ot-${idx}`} className="flex justify-between gap-2">
-                        <span>{i.service}</span>
-                        <span className="font-mono">
-                          {formatCurrency(i.expectedAmount, currency)}
-                        </span>
-                      </li>
-                    ))}
-                    {(budget.oneTimeInfrastructure?.items || []).length === 0 && (
-                      <li className="text-slate-400">None specified</li>
-                    )}
-                  </ul>
-                </div>
-                <div>
-                  <h3 className="font-semibold text-slate-900">Recurring Operational Costs</h3>
-                  <ul className="mt-1.5 space-y-1 text-slate-600">
-                    {(budget.recurringInfrastructure?.items || []).map((i, idx) => (
-                      <li key={`rec-${idx}`} className="flex justify-between gap-2">
-                        <span>
-                          {i.service}{' '}
-                          <span className="text-[10px] text-slate-400">({i.billingPeriod})</span>
-                        </span>
-                        <span className="font-mono">
-                          {formatCurrency(i.expectedAmount, currency)}
-                        </span>
-                      </li>
-                    ))}
-                    {(budget.recurringInfrastructure?.items || []).length === 0 && (
-                      <li className="text-slate-400">None specified</li>
-                    )}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {budget.assumptions?.length > 0 && (
-              <div className="border-t border-slate-100 pt-3">
-                <h3 className="mb-1.5 font-semibold text-slate-900">Budget Assumptions</h3>
-                <ul className="list-disc space-y-1 pl-4 text-slate-600">
-                  {budget.assumptions.map((a, idx) => (
-                    <li key={`ba-${idx}`}>
-                      <span className="font-medium text-slate-700">[{a.classification}]</span>{' '}
-                      {a.description}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </CollapsibleSection>
-
-        {/* Roadmap & Risk Connection */}
-        <CollapsibleSection
-          title="Roadmap & Risk Connection"
-          meta={`${register.filter((r) => r.affectedMilestoneIds?.length || r.taskIds?.length).length} linked`}
-          defaultOpen={false}
-        >
-          <div className="space-y-3 text-xs">
-            <ul className="divide-y divide-slate-100">
-              {register
-                .filter((r) => r.affectedMilestoneIds?.length || r.taskIds?.length)
-                .map((r) => (
-                  <li key={`lnk-${r.id}`} className="space-y-1 py-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-slate-900">
-                        {r.id}: {r.title}
-                      </span>
-                      <Badge tone={getSeverityTone(r.severity)}>{r.severity}</Badge>
-                    </div>
-                    <p className="text-slate-600">{r.mitigation}</p>
-                    <div className="flex flex-wrap gap-3">
-                      <RefTags ids={r.affectedMilestoneIds} label="Milestones" />
-                      <RefTags ids={r.taskIds} label="Tasks" />
-                    </div>
-                  </li>
-                ))}
             </ul>
-            <Link
-              to="/workspace/roadmap"
-              className="inline-block font-medium text-slate-800 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-900"
-            >
-              View full Development Roadmap →
-            </Link>
-          </div>
-        </CollapsibleSection>
+          </CollapsibleSection>
+        )}
+
+        <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
+          <Link
+            to="/workspace/roadmap"
+            className="font-medium text-slate-800 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-900"
+          >
+            View Development Roadmap →
+          </Link>
+          <Link
+            to="/workspace/timeline"
+            className="font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900 hover:decoration-slate-900"
+          >
+            View Timeline &amp; Effort →
+          </Link>
+        </div>
       </div>
     </article>
   );

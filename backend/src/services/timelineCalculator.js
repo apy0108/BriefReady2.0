@@ -90,6 +90,42 @@ function reconcileStageAllocations(tasks, rawStages) {
   };
 }
 
+/**
+ * Computes the critical-path duration (in hours) across the task dependency DAG
+ * using memoized longest-path traversal. Guards against cycles safely.
+ */
+export function calculateCriticalPathHours(tasks) {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const memo = new Map();
+  const visiting = new Set();
+
+  function longestTo(id) {
+    if (memo.has(id)) return memo.get(id);
+    if (visiting.has(id)) return 0;
+    const task = byId.get(id);
+    if (!task) return 0;
+    visiting.add(id);
+    let maxPred = 0;
+    for (const depId of task.dependencyIds || []) {
+      if (byId.has(depId)) {
+        const val = longestTo(depId);
+        if (val > maxPred) maxPred = val;
+      }
+    }
+    visiting.delete(id);
+    const total = roundToOne(maxPred + (task.estimatedHours || 0));
+    memo.set(id, total);
+    return total;
+  }
+
+  let critical = 0;
+  for (const task of tasks) {
+    const val = longestTo(task.id);
+    if (val > critical) critical = val;
+  }
+  return roundToOne(critical);
+}
+
 const EXPLICIT_PAYMENT_REGEX =
   /\b(pay|payment|payments|checkout|stripe|razorpay|paypal|upi|credit card|debit card|billing|invoice|subscription)\b/i;
 const PAYMENT_TASK_REGEX = /\b(payment|gateway|checkout|stripe|razorpay|paypal)\b/i;
@@ -214,7 +250,11 @@ export function calculateTimelineMetrics(validated, { projectDescription = '' } 
     overallEstimate.expected.duration,
     overallEstimate.expected.unit
   );
+  const criticalPathHours = calculateCriticalPathHours(tasks);
+  const criticalPathWorkingDays = roundToOne(criticalPathHours / hoursPerDay);
+  const criticalPathWeeks = roundToOne(criticalPathHours / developerHoursPerWeek);
   const directEffortWeeks = roundToOne(totalPersonHours / developerHoursPerWeek);
+  const expectedWorkingDays = roundToOne(finalExpectedDays);
   const expectedCalendarWeeks = roundToOne(finalExpectedDays / daysPerWeek);
   const scheduleBufferWeeks = roundToOne(Math.max(0, expectedCalendarWeeks - directEffortWeeks));
 
@@ -247,28 +287,35 @@ export function calculateTimelineMetrics(validated, { projectDescription = '' } 
     stageDurationExplanation = `Displayed stage durations sum to ${stageDurationSumWeeks} weeks, matching the ${expectedCalendarWeeks}-week expected calendar duration.`;
   }
 
-  // Validate team scenarios monotonically (larger team should not produce a longer duration).
+  // Validate team scenarios monotonically and against the dependency critical path.
   const sortedTeamScenarios = [...validated.teamScenarios].sort((a, b) => a.teamSize - b.teamSize);
   let teamScenariosConsistent = true;
-  for (let i = 1; i < sortedTeamScenarios.length; i += 1) {
-    const prevDays = durationToWorkingDays(
-      sortedTeamScenarios[i - 1].duration,
-      sortedTeamScenarios[i - 1].unit
-    );
-    const currDays = durationToWorkingDays(
-      sortedTeamScenarios[i].duration,
-      sortedTeamScenarios[i].unit
-    );
-    if (currDays > prevDays) {
-      teamScenariosConsistent = false;
-      break;
+  let teamScenariosRespectCriticalPath = true;
+  const teamScenarioWarnings = [];
+  for (let i = 0; i < sortedTeamScenarios.length; i += 1) {
+    const sc = sortedTeamScenarios[i];
+    const currDays = durationToWorkingDays(sc.duration, sc.unit);
+    if (i > 0) {
+      const prevDays = durationToWorkingDays(
+        sortedTeamScenarios[i - 1].duration,
+        sortedTeamScenarios[i - 1].unit
+      );
+      if (currDays > prevDays) {
+        teamScenariosConsistent = false;
+      }
+    }
+    if (criticalPathWorkingDays > 0 && currDays + 0.25 < criticalPathWorkingDays) {
+      teamScenariosRespectCriticalPath = false;
+      teamScenarioWarnings.push(
+        `${sc.label} (${roundToOne(currDays)} working days) is shorter than the dependency critical path (${criticalPathWorkingDays} working days / ${criticalPathHours} hrs).`
+      );
     }
   }
 
   const reconciliationExplanation =
     scheduleBufferWeeks > 0.1
-      ? `${totalPersonHours} person-hours at ${developerHoursPerWeek} hrs/week equals ~${directEffortWeeks} weeks of direct hands-on effort. The ${expectedCalendarWeeks}-week calendar estimate includes ~${scheduleBufferWeeks} weeks for sequential task dependencies, client decision/feedback turnaround, external waiting periods, and integration buffer.`
-      : `${totalPersonHours} person-hours at ${developerHoursPerWeek} hrs/week equals ~${directEffortWeeks} weeks of direct effort, closely aligned with the ${expectedCalendarWeeks}-week calendar estimate.`;
+      ? `${totalPersonHours} person-hours (${totalPersonDays} person-days) at ${developerHoursPerWeek} hrs/week equals ~${directEffortWeeks} weeks of direct hands-on effort. The ${expectedCalendarWeeks}-week calendar estimate (${expectedWorkingDays} working days) includes ~${scheduleBufferWeeks} weeks for sequential task dependencies, client decision/feedback turnaround, external waiting periods, and integration buffer.`
+      : `${totalPersonHours} person-hours (${totalPersonDays} person-days) at ${developerHoursPerWeek} hrs/week equals ~${directEffortWeeks} weeks of direct effort, closely aligned with the ${expectedCalendarWeeks}-week calendar estimate (${expectedWorkingDays} working days).`;
 
   return {
     ...validated,
@@ -294,8 +341,12 @@ export function calculateTimelineMetrics(validated, { projectDescription = '' } 
       reconciliation: {
         developerHoursPerWeek,
         directEffortWeeks,
+        expectedWorkingDays,
         expectedCalendarWeeks,
         scheduleBufferWeeks,
+        criticalPathHours,
+        criticalPathWorkingDays,
+        criticalPathWeeks,
         taskEffortSum: totalPersonHours,
         stageEffortSum,
         allocatedTaskCount,
@@ -311,6 +362,8 @@ export function calculateTimelineMetrics(validated, { projectDescription = '' } 
         overlappingStageNames,
         stageDurationExplanation,
         teamScenariosConsistent,
+        teamScenariosRespectCriticalPath,
+        teamScenarioWarnings,
         explanation: reconciliationExplanation,
         roundingNote:
           'Task PERT hours and stage subtotals are rounded to 1 decimal place (0.1 hr). Small differences (≤0.5 hr) reflect rounding only.',

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import worker from '../index.js';
 import {
+  calculateCriticalPathHours,
   calculatePertHours,
   calculateTimelineMetrics,
   durationToWorkingDays,
@@ -210,8 +211,12 @@ describe('timelineCalculator', () => {
     assert.equal(metrics.effortSummary.scopeBreakdown.totalWithConditionalHours, 40.3);
     assert.equal(metrics.effortSummary.reconciliation.balanced, true);
     assert.equal(metrics.effortSummary.reconciliation.directEffortWeeks, 1);
+    assert.equal(metrics.effortSummary.reconciliation.expectedWorkingDays, 15);
     assert.equal(metrics.effortSummary.reconciliation.expectedCalendarWeeks, 3);
     assert.equal(metrics.effortSummary.reconciliation.scheduleBufferWeeks, 2);
+    assert.equal(calculateCriticalPathHours(metrics.taskEstimates), 40.3);
+    assert.equal(metrics.effortSummary.reconciliation.criticalPathHours, 40.3);
+    assert.equal(metrics.effortSummary.reconciliation.teamScenariosRespectCriticalPath, true);
     assert.equal(metrics.stageEstimates[0].effortHours, 25.3);
     assert.equal(metrics.stageEstimates[1].effortHours, 15);
     assert.equal(metrics.summary.taskCount, 2);

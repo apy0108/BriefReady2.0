@@ -5,7 +5,7 @@ import { validateProjectAnalysisRequest } from '../validators/projectAnalysisSch
 
 /**
  * POST /api/analyze-project
- * Computes Phase 10 complexity, feasibility, risk register/matrix, and budget estimates.
+ * Computes Phase 10 complexity, feasibility, and key feasibility considerations.
  * Never logs raw project descriptions or secrets.
  */
 export async function handleAnalyzeProject(request, context, config, corsHeaders) {
@@ -15,7 +15,6 @@ export async function handleAnalyzeProject(request, context, config, corsHeaders
   context.logger.info('project_analysis.started', {
     hasProjectName: Boolean(input.projectName),
     descriptionLength: input.projectDescription.length,
-    currency: input.currency,
     requirementCount: input.flatRequirements.length,
     hasTimeline: Boolean(input.timelineAnalysis),
     hasRoadmap: Boolean(input.roadmapAnalysis),
@@ -24,7 +23,6 @@ export async function handleAnalyzeProject(request, context, config, corsHeaders
   const { projectAnalysis, providerMeta } = await analyzeProjectComprehensive({
     projectName: input.projectName,
     projectDescription: input.projectDescription,
-    currency: input.currency,
     classification: input.classification,
     requirements: input.requirements,
     flatRequirements: input.flatRequirements,

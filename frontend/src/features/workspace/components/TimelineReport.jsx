@@ -163,8 +163,15 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
                 >
                   {data ? formatDuration(data.duration, data.unit) : '—'}
                 </p>
-                {data?.assumptions?.[0] && (
-                  <p className="text-xs leading-5 text-slate-500">{data.assumptions[0]}</p>
+                {data?.assumptions?.length > 0 && (
+                  <p className="text-xs leading-5 text-slate-500">
+                    {data.assumptions.slice(0, 2).join(' ')}
+                  </p>
+                )}
+                {data?.keyFactors?.length > 0 && (
+                  <p className="text-[11px] leading-4 text-slate-400">
+                    Factors: {data.keyFactors.slice(0, 2).join(' · ')}
+                  </p>
                 )}
               </CardBody>
             </Card>
@@ -210,16 +217,28 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-500">Working hours / day</dt>
+                <dt className="text-xs text-slate-500">Calendar working days</dt>
                 <dd className="mt-1 text-lg font-medium text-slate-800">
-                  {effortSummary.workingHoursPerDay ?? 8} hrs
+                  {effortSummary.reconciliation?.expectedWorkingDays ??
+                    (overallEstimate.expected
+                      ? overallEstimate.expected.duration * (effortSummary.workingDaysPerWeek ?? 5)
+                      : '—')}{' '}
+                  days
                 </dd>
+                <p className="text-[11px] text-slate-500">
+                  {effortSummary.workingDaysPerWeek ?? 5} days/wk elapsed
+                </p>
               </div>
               <div>
-                <dt className="text-xs text-slate-500">Working days / week</dt>
+                <dt className="text-xs text-slate-500">Direct effort basis</dt>
                 <dd className="mt-1 text-lg font-medium text-slate-800">
-                  {effortSummary.workingDaysPerWeek ?? 5} days
+                  {effortSummary.workingHoursPerDay ?? 8} hrs/day
                 </dd>
+                <p className="text-[11px] text-slate-500">
+                  {effortSummary.reconciliation?.criticalPathHours
+                    ? `Critical path: ${effortSummary.reconciliation.criticalPathHours} hrs`
+                    : `${effortSummary.workingDaysPerWeek ?? 5} days/week`}
+                </p>
               </div>
             </dl>
             {effortSummary.scopeBreakdown && (
@@ -271,6 +290,11 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
                   {effortSummary.reconciliation.taskEffortSum} hrs (
                   {effortSummary.reconciliation.balanced ? 'balanced' : 'adjusted'}).{' '}
                   {effortSummary.reconciliation.roundingNote}
+                </p>
+              )}
+              {effortSummary.reconciliation?.teamScenarioWarnings?.length > 0 && (
+                <p className="text-[11px] text-amber-800">
+                  Dependency warning: {effortSummary.reconciliation.teamScenarioWarnings.join(' ')}
                 </p>
               )}
             </div>

@@ -28,21 +28,24 @@ export const COMPLEXITY_WEIGHTS = Object.freeze({
   developmentAndTesting: 0.1,
 });
 
-export const FEASIBILITY_DIMENSION_KEYS = Object.freeze([
+export const CORE_FEASIBILITY_DIMENSION_KEYS = Object.freeze([
   'technical',
   'schedule',
   'resource',
   'operational',
-  'economic',
 ]);
 
 export const FEASIBILITY_WEIGHTS = Object.freeze({
-  technical: 0.3,
+  technical: 0.35,
   schedule: 0.25,
   resource: 0.2,
-  operational: 0.15,
-  economic: 0.1,
+  operational: 0.2,
 });
+
+export const ECONOMIC_FEASIBILITY_STATUSES = Object.freeze([
+  'requires_further_information',
+  'assessed',
+]);
 
 export const FEASIBILITY_CLASSIFICATIONS = Object.freeze([
   'Feasible',
@@ -51,35 +54,19 @@ export const FEASIBILITY_CLASSIFICATIONS = Object.freeze([
   'Currently not feasible',
 ]);
 
-export const RISK_CATEGORIES = Object.freeze([
-  'Technical',
-  'Schedule',
-  'Budget',
-  'Resource',
-  'Integration',
-  'Security',
-  'Data',
-  'Infrastructure',
-  'Third-party service',
-  'Requirement uncertainty',
-  'Scope creep',
-  'Deployment',
-  'Operational',
+export const CONSIDERATION_CATEGORIES = Object.freeze([
+  'Third-party integration',
+  'Technical uncertainty',
+  'External dependency',
+  'Offline & sync complexity',
+  'Schedule constraint',
+  'Requirement clarity',
+  'Operational readiness',
 ]);
 
-export const RISK_STATUSES = Object.freeze(['Open', 'Requires client decision', 'Monitoring']);
-export const COST_TYPES = Object.freeze(['One-time', 'Recurring']);
-export const BILLING_PERIODS = Object.freeze(['One-time', 'Monthly', 'Annual', 'Usage-based']);
-export const CONFIDENCE_LEVELS = Object.freeze(['High', 'Medium', 'Low']);
-export const SUPPORTED_CURRENCIES = Object.freeze(['INR', 'USD', 'EUR', 'GBP']);
-
 const FEAS_CLASS_SET = new Set(FEASIBILITY_CLASSIFICATIONS);
-const RISK_CAT_SET = new Set(RISK_CATEGORIES);
-const RISK_STATUS_SET = new Set(RISK_STATUSES);
-const COST_TYPE_SET = new Set(COST_TYPES);
-const BILLING_SET = new Set(BILLING_PERIODS);
-const CONF_SET = new Set(CONFIDENCE_LEVELS);
-const CURRENCY_SET = new Set(SUPPORTED_CURRENCIES);
+const ECON_STATUS_SET = new Set(ECONOMIC_FEASIBILITY_STATUSES);
+const CONSIDERATION_CAT_SET = new Set(CONSIDERATION_CATEGORIES);
 
 const FEAS_DIM_ITEM_SCHEMA = {
   type: 'object',
@@ -97,7 +84,7 @@ const FEAS_DIM_ITEM_SCHEMA = {
 export const PROJECT_ANALYSIS_RESPONSE_SCHEMA = Object.freeze({
   type: 'object',
   additionalProperties: false,
-  required: ['complexity', 'feasibility', 'risks', 'budget'],
+  required: ['complexity', 'feasibility', 'considerations'],
   properties: {
     complexity: {
       type: 'object',
@@ -145,7 +132,7 @@ export const PROJECT_ANALYSIS_RESPONSE_SCHEMA = Object.freeze({
             properties: {
               name: { type: 'string' },
               relatedRequirementIds: { type: 'array', items: { type: 'string' } },
-              score: { type: 'number', description: '0-100 score.' },
+              score: { type: 'number' },
               explanation: { type: 'string' },
               challenges: { type: 'array', items: { type: 'string' } },
               dependencies: { type: 'array', items: { type: 'string' } },
@@ -160,162 +147,76 @@ export const PROJECT_ANALYSIS_RESPONSE_SCHEMA = Object.freeze({
     feasibility: {
       type: 'object',
       additionalProperties: false,
-      required: ['dimensions', 'classification', 'classificationReason'],
+      required: ['dimensions', 'economic', 'classification', 'classificationReason'],
       properties: {
         dimensions: {
           type: 'object',
           additionalProperties: false,
-          required: [...FEASIBILITY_DIMENSION_KEYS],
+          required: [...CORE_FEASIBILITY_DIMENSION_KEYS],
           properties: Object.fromEntries(
-            FEASIBILITY_DIMENSION_KEYS.map((k) => [k, FEAS_DIM_ITEM_SCHEMA])
+            CORE_FEASIBILITY_DIMENSION_KEYS.map((k) => [k, FEAS_DIM_ITEM_SCHEMA])
           ),
+        },
+        economic: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'status',
+            'score',
+            'explanation',
+            'evidence',
+            'limitations',
+            'recommendations',
+          ],
+          properties: {
+            status: { type: 'string', enum: [...ECONOMIC_FEASIBILITY_STATUSES] },
+            score: { type: ['number', 'null'] },
+            explanation: { type: 'string' },
+            evidence: { type: 'array', items: { type: 'string' } },
+            limitations: { type: 'array', items: { type: 'string' } },
+            recommendations: { type: 'array', items: { type: 'string' } },
+          },
         },
         classification: { type: 'string', enum: [...FEASIBILITY_CLASSIFICATIONS] },
         classificationReason: { type: 'string' },
       },
     },
-    risks: {
+    considerations: {
       type: 'array',
       items: {
         type: 'object',
         additionalProperties: false,
         required: [
-          'id',
-          'title',
-          'description',
+          'topic',
           'category',
-          'likelihood',
-          'impact',
-          'scoreExplanation',
+          'detail',
+          'recommendation',
           'requirementIds',
           'deliverableIds',
           'taskIds',
           'affectedMilestoneIds',
-          'evidence',
-          'mitigation',
-          'contingencyPlan',
-          'ownerRole',
-          'status',
         ],
         properties: {
-          id: { type: 'string' },
-          title: { type: 'string' },
-          description: { type: 'string' },
-          category: { type: 'string', enum: [...RISK_CATEGORIES] },
-          likelihood: { type: 'number', description: 'Integer 1-5.' },
-          impact: { type: 'number', description: 'Integer 1-5.' },
-          scoreExplanation: { type: 'string' },
+          topic: { type: 'string' },
+          category: { type: 'string', enum: [...CONSIDERATION_CATEGORIES] },
+          detail: { type: 'string' },
+          recommendation: { type: 'string' },
           requirementIds: { type: 'array', items: { type: 'string' } },
           deliverableIds: { type: 'array', items: { type: 'string' } },
           taskIds: { type: 'array', items: { type: 'string' } },
           affectedMilestoneIds: { type: 'array', items: { type: 'string' } },
-          evidence: { type: 'string' },
-          mitigation: { type: 'string' },
-          contingencyPlan: { type: 'string' },
-          ownerRole: { type: 'string' },
-          status: { type: 'string', enum: [...RISK_STATUSES] },
         },
-      },
-    },
-    budget: {
-      type: 'object',
-      additionalProperties: false,
-      required: [
-        'currency',
-        'rateBasis',
-        'roleAllocations',
-        'infrastructureCosts',
-        'contingencyPercent',
-        'contingencyRationale',
-        'confidence',
-        'confidenceExplanation',
-        'assumptions',
-        'costDrivers',
-      ],
-      properties: {
-        currency: { type: 'string', enum: [...SUPPORTED_CURRENCIES] },
-        rateBasis: { type: 'string' },
-        roleAllocations: {
-          type: 'array',
-          items: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['role', 'hours', 'hourlyRate', 'isAssumedRate', 'notes'],
-            properties: {
-              role: { type: 'string' },
-              hours: { type: 'number' },
-              hourlyRate: { type: 'number', description: 'Assumed hourly rate in currency units.' },
-              isAssumedRate: { type: 'boolean' },
-              notes: { type: 'string' },
-            },
-          },
-        },
-        infrastructureCosts: {
-          type: 'array',
-          items: {
-            type: 'object',
-            additionalProperties: false,
-            required: [
-              'service',
-              'purpose',
-              'costType',
-              'billingPeriod',
-              'minAmount',
-              'expectedAmount',
-              'maxAmount',
-              'isIndicative',
-              'assumptions',
-            ],
-            properties: {
-              service: { type: 'string' },
-              purpose: { type: 'string' },
-              costType: { type: 'string', enum: [...COST_TYPES] },
-              billingPeriod: { type: 'string', enum: [...BILLING_PERIODS] },
-              minAmount: { type: 'number' },
-              expectedAmount: { type: 'number' },
-              maxAmount: { type: 'number' },
-              isIndicative: { type: 'boolean' },
-              assumptions: { type: 'string' },
-            },
-          },
-        },
-        contingencyPercent: { type: 'number', description: 'Percentage between 0 and 30.' },
-        contingencyRationale: { type: 'string' },
-        confidence: { type: 'string', enum: [...CONFIDENCE_LEVELS] },
-        confidenceExplanation: { type: 'string' },
-        assumptions: {
-          type: 'array',
-          items: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['description', 'classification'],
-            properties: {
-              description: { type: 'string' },
-              classification: {
-                type: 'string',
-                enum: [
-                  'Confirmed',
-                  'User-provided',
-                  'Assumption',
-                  'Recommendation',
-                  'Requires confirmation',
-                ],
-              },
-            },
-          },
-        },
-        costDrivers: { type: 'array', items: { type: 'string' } },
       },
     },
   },
 });
 
-function isNonEmptyString(val, maxLen = 500) {
-  return typeof val === 'string' && val.trim().length > 0 && val.trim().length <= maxLen;
+function isNonEmptyString(value, maxLen = 500) {
+  return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= maxLen;
 }
 
-function isRangeNumber(val, min, max) {
-  return typeof val === 'number' && Number.isFinite(val) && val >= min && val <= max;
+function isRangeNumber(value, min, max) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 }
 
 function cleanStringArray(arr, errors, label, { min = 0, max = 10, maxLen = 280 } = {}) {
@@ -367,7 +268,7 @@ function validateRefs(ids, allowedSet, errors, section, field) {
 }
 
 /**
- * Validates incoming POST /api/analyze-project payload.
+ * Validates incoming POST /api/analyze-project request payload.
  */
 export function validateProjectAnalysisRequest(body) {
   const { projectName, projectDescription } = validateClassifyRequest(body);
@@ -407,11 +308,6 @@ export function validateProjectAnalysisRequest(body) {
     flatRequirements = flattened.items;
     knownRequirementIds = flattened.idSet;
   }
-
-  const currency =
-    typeof body.currency === 'string' && CURRENCY_SET.has(body.currency.trim().toUpperCase())
-      ? body.currency.trim().toUpperCase()
-      : 'INR';
 
   const ambiguityAnalysis =
     body.ambiguityAnalysis &&
@@ -456,7 +352,6 @@ export function validateProjectAnalysisRequest(body) {
   return {
     projectName,
     projectDescription,
-    currency,
     classification,
     requirements,
     flatRequirements,
@@ -473,7 +368,7 @@ export function validateProjectAnalysisRequest(body) {
 }
 
 /**
- * Strictly validates Gemini's Phase 10 payload prior to deterministic score/cost calculations.
+ * Strictly validates Gemini's Phase 10 complexity & feasibility payload.
  */
 export function validateProjectAnalysisOutput(
   raw,
@@ -560,13 +455,31 @@ export function validateProjectAnalysisOutput(
     })
     .filter(Boolean);
 
-  // Feasibility
+  const mainDrivers = cleanStringArray(comp.mainDrivers, errors, 'complexity.mainDrivers', {
+    min: 0,
+    max: 8,
+    maxLen: 220,
+  });
+  const couldIncreaseComplexity = cleanStringArray(
+    comp.couldIncreaseComplexity,
+    errors,
+    'complexity.couldIncreaseComplexity',
+    { min: 0, max: 6, maxLen: 220 }
+  );
+  const couldReduceComplexity = cleanStringArray(
+    comp.couldReduceComplexity,
+    errors,
+    'complexity.couldReduceComplexity',
+    { min: 0, max: 6, maxLen: 220 }
+  );
+
+  // Feasibility (4 core scored dimensions + economic status)
   const feas = raw.feasibility || {};
   const dimensions = {};
   if (!feas.dimensions || typeof feas.dimensions !== 'object') {
     errors.push('feasibility.dimensions must be an object.');
   } else {
-    for (const key of FEASIBILITY_DIMENSION_KEYS) {
+    for (const key of CORE_FEASIBILITY_DIMENSION_KEYS) {
       const d = feas.dimensions[key];
       if (!d || typeof d !== 'object') {
         errors.push(`feasibility.dimensions.${key} is required.`);
@@ -601,6 +514,47 @@ export function validateProjectAnalysisOutput(
     }
   }
 
+  const econ = feas.economic || {};
+  if (!ECON_STATUS_SET.has(econ.status)) {
+    errors.push(`feasibility.economic.status "${econ.status}" is invalid.`);
+  }
+  if (!isNonEmptyString(econ.explanation, 380)) {
+    errors.push('feasibility.economic.explanation is invalid.');
+  }
+  let econScore = null;
+  if (econ.status === 'assessed') {
+    if (!isRangeNumber(econ.score, 0, 100)) {
+      errors.push('feasibility.economic.score must be 0-100 when status is "assessed".');
+    } else {
+      econScore = Math.round(Number(econ.score));
+    }
+  } else if (econ.score !== null && econ.score !== undefined) {
+    // Force unassessed economic feasibility to remain scoreless rather than inventing a number.
+    econScore = null;
+  }
+
+  const economic = {
+    status: econ.status,
+    score: econScore,
+    explanation: String(econ.explanation || '').trim(),
+    evidence: cleanStringArray(econ.evidence, errors, 'feasibility.economic.evidence', {
+      min: 0,
+      max: 6,
+      maxLen: 220,
+    }),
+    limitations: cleanStringArray(econ.limitations, errors, 'feasibility.economic.limitations', {
+      min: 0,
+      max: 6,
+      maxLen: 220,
+    }),
+    recommendations: cleanStringArray(
+      econ.recommendations,
+      errors,
+      'feasibility.economic.recommendations',
+      { min: 0, max: 6, maxLen: 220 }
+    ),
+  };
+
   if (!FEAS_CLASS_SET.has(feas.classification)) {
     errors.push(`feasibility.classification "${feas.classification}" is invalid.`);
   }
@@ -608,199 +562,57 @@ export function validateProjectAnalysisOutput(
     errors.push('feasibility.classificationReason is invalid.');
   }
 
-  // Risks
-  const seenRiskIds = new Set();
-  const risks = (Array.isArray(raw.risks) ? raw.risks : [])
-    .map((r) => {
-      if (!r || typeof r !== 'object') {
-        errors.push('risks: item must be an object.');
+  // Feasibility considerations (concise insights, not a separate risk register)
+  const considerations = (Array.isArray(raw.considerations) ? raw.considerations : [])
+    .map((item, idx) => {
+      if (!item || typeof item !== 'object') {
+        errors.push(`considerations[${idx}]: item must be an object.`);
         return null;
       }
-      const id = isNonEmptyString(r.id, 30) ? r.id.trim() : '';
-      if (!id) errors.push('risks: missing id.');
-      else if (seenRiskIds.has(id)) errors.push(`risks: duplicate id "${id}".`);
-      else seenRiskIds.add(id);
-
-      if (!isNonEmptyString(r.title, 140)) errors.push(`risks.${id}: invalid title.`);
-      if (!isNonEmptyString(r.description, 420)) errors.push(`risks.${id}: invalid description.`);
-      if (!RISK_CAT_SET.has(r.category))
-        errors.push(`risks.${id}: invalid category "${r.category}".`);
-      if (!isRangeNumber(r.likelihood, 1, 5)) errors.push(`risks.${id}: likelihood must be 1-5.`);
-      if (!isRangeNumber(r.impact, 1, 5)) errors.push(`risks.${id}: impact must be 1-5.`);
-      if (!isNonEmptyString(r.scoreExplanation, 300))
-        errors.push(`risks.${id}: invalid scoreExplanation.`);
-      if (!isNonEmptyString(r.evidence, 300)) errors.push(`risks.${id}: invalid evidence.`);
-      if (!isNonEmptyString(r.mitigation, 360)) errors.push(`risks.${id}: invalid mitigation.`);
-      if (!isNonEmptyString(r.contingencyPlan, 320))
-        errors.push(`risks.${id}: invalid contingencyPlan.`);
-      if (!isNonEmptyString(r.ownerRole, 100)) errors.push(`risks.${id}: invalid ownerRole.`);
-      if (!RISK_STATUS_SET.has(r.status)) errors.push(`risks.${id}: invalid status "${r.status}".`);
+      if (!isNonEmptyString(item.topic, 140)) errors.push(`considerations[${idx}]: invalid topic.`);
+      if (!CONSIDERATION_CAT_SET.has(item.category))
+        errors.push(`considerations[${idx}]: invalid category "${item.category}".`);
+      if (!isNonEmptyString(item.detail, 420))
+        errors.push(`considerations[${idx}]: invalid detail.`);
+      if (!isNonEmptyString(item.recommendation, 360))
+        errors.push(`considerations[${idx}]: invalid recommendation.`);
 
       return {
-        id,
-        title: String(r.title || '').trim(),
-        description: String(r.description || '').trim(),
-        category: r.category,
-        likelihood: Math.round(Number(r.likelihood)),
-        impact: Math.round(Number(r.impact)),
-        scoreExplanation: String(r.scoreExplanation || '').trim(),
+        topic: String(item.topic || '').trim(),
+        category: item.category,
+        detail: String(item.detail || '').trim(),
+        recommendation: String(item.recommendation || '').trim(),
         requirementIds: validateRefs(
-          r.requirementIds,
+          item.requirementIds,
           knownRequirementIds,
           errors,
-          `risks.${id}`,
+          `considerations[${idx}]`,
           'requirementIds'
         ),
         deliverableIds: validateRefs(
-          r.deliverableIds,
+          item.deliverableIds,
           knownDeliverableIds,
           errors,
-          `risks.${id}`,
+          `considerations[${idx}]`,
           'deliverableIds'
         ),
-        taskIds: validateRefs(r.taskIds, knownTaskIds, errors, `risks.${id}`, 'taskIds'),
+        taskIds: validateRefs(
+          item.taskIds,
+          knownTaskIds,
+          errors,
+          `considerations[${idx}]`,
+          'taskIds'
+        ),
         affectedMilestoneIds: validateRefs(
-          r.affectedMilestoneIds,
+          item.affectedMilestoneIds,
           knownMilestoneIds,
           errors,
-          `risks.${id}`,
+          `considerations[${idx}]`,
           'affectedMilestoneIds'
         ),
-        evidence: String(r.evidence || '').trim(),
-        mitigation: String(r.mitigation || '').trim(),
-        contingencyPlan: String(r.contingencyPlan || '').trim(),
-        ownerRole: String(r.ownerRole || '').trim(),
-        status: r.status,
       };
     })
     .filter(Boolean);
-
-  // Budget
-  const bud = raw.budget || {};
-  if (!CURRENCY_SET.has(bud.currency)) errors.push(`budget.currency "${bud.currency}" is invalid.`);
-  if (!isNonEmptyString(bud.rateBasis, 360)) errors.push('budget.rateBasis is invalid.');
-  if (!isRangeNumber(bud.contingencyPercent, 0, 30))
-    errors.push('budget.contingencyPercent must be 0-30.');
-  if (!isNonEmptyString(bud.contingencyRationale, 320))
-    errors.push('budget.contingencyRationale is invalid.');
-  if (!CONF_SET.has(bud.confidence))
-    errors.push(`budget.confidence "${bud.confidence}" is invalid.`);
-  if (!isNonEmptyString(bud.confidenceExplanation, 360))
-    errors.push('budget.confidenceExplanation is invalid.');
-
-  const roleAllocations = (Array.isArray(bud.roleAllocations) ? bud.roleAllocations : [])
-    .map((role) => {
-      if (!role || typeof role !== 'object') {
-        errors.push('budget.roleAllocations: item must be an object.');
-        return null;
-      }
-      if (!isNonEmptyString(role.role, 100)) errors.push('budget.roleAllocations: invalid role.');
-      if (!isRangeNumber(role.hours, 0, 10000))
-        errors.push('budget.roleAllocations: invalid hours.');
-      if (!isRangeNumber(role.hourlyRate, 0, 100000))
-        errors.push('budget.roleAllocations: invalid hourlyRate.');
-      if (typeof role.isAssumedRate !== 'boolean')
-        errors.push('budget.roleAllocations: isAssumedRate must be boolean.');
-      return {
-        role: String(role.role || '').trim(),
-        hours: Math.round(Number(role.hours || 0) * 10) / 10,
-        hourlyRate: Math.round(Number(role.hourlyRate || 0)),
-        isAssumedRate: role.isAssumedRate,
-        notes: typeof role.notes === 'string' ? role.notes.trim().slice(0, 260) : '',
-      };
-    })
-    .filter(Boolean);
-
-  const infrastructureCosts = (
-    Array.isArray(bud.infrastructureCosts) ? bud.infrastructureCosts : []
-  )
-    .map((item) => {
-      if (!item || typeof item !== 'object') {
-        errors.push('budget.infrastructureCosts: item must be an object.');
-        return null;
-      }
-      if (!isNonEmptyString(item.service, 120))
-        errors.push('budget.infrastructureCosts: invalid service.');
-      if (!isNonEmptyString(item.purpose, 260))
-        errors.push('budget.infrastructureCosts: invalid purpose.');
-      if (!COST_TYPE_SET.has(item.costType))
-        errors.push(`budget.infrastructureCosts: invalid costType "${item.costType}".`);
-      if (!BILLING_SET.has(item.billingPeriod))
-        errors.push(`budget.infrastructureCosts: invalid billingPeriod "${item.billingPeriod}".`);
-      if (
-        !isRangeNumber(item.minAmount, 0, 100000000) ||
-        !isRangeNumber(item.expectedAmount, 0, 100000000) ||
-        !isRangeNumber(item.maxAmount, 0, 100000000)
-      ) {
-        errors.push('budget.infrastructureCosts: amounts must be non-negative numbers.');
-      } else if (!(
-        item.minAmount <= item.expectedAmount && item.expectedAmount <= item.maxAmount
-      )) {
-        errors.push('budget.infrastructureCosts: expectedAmount must be between min and max.');
-      }
-      if (typeof item.isIndicative !== 'boolean')
-        errors.push('budget.infrastructureCosts: isIndicative must be boolean.');
-      return {
-        service: String(item.service || '').trim(),
-        purpose: String(item.purpose || '').trim(),
-        costType: item.costType,
-        billingPeriod: item.billingPeriod,
-        minAmount: Math.round(Number(item.minAmount || 0)),
-        expectedAmount: Math.round(Number(item.expectedAmount || 0)),
-        maxAmount: Math.round(Number(item.maxAmount || 0)),
-        isIndicative: item.isIndicative,
-        assumptions:
-          typeof item.assumptions === 'string' ? item.assumptions.trim().slice(0, 260) : '',
-      };
-    })
-    .filter(Boolean);
-
-  const ASS_CLASS_SET = new Set([
-    'Confirmed',
-    'User-provided',
-    'Assumption',
-    'Recommendation',
-    'Requires confirmation',
-  ]);
-  const assumptions = (Array.isArray(bud.assumptions) ? bud.assumptions : [])
-    .map((a) => {
-      if (!a || typeof a !== 'object') {
-        errors.push('budget.assumptions: item must be an object.');
-        return null;
-      }
-      if (!isNonEmptyString(a.description, 280))
-        errors.push('budget.assumptions: invalid description.');
-      if (!ASS_CLASS_SET.has(a.classification))
-        errors.push(`budget.assumptions: invalid classification "${a.classification}".`);
-      return {
-        description: String(a.description || '').trim(),
-        classification: a.classification,
-      };
-    })
-    .filter(Boolean);
-
-  const mainDrivers = cleanStringArray(comp.mainDrivers, errors, 'complexity.mainDrivers', {
-    min: 0,
-    max: 8,
-    maxLen: 220,
-  });
-  const couldIncreaseComplexity = cleanStringArray(
-    comp.couldIncreaseComplexity,
-    errors,
-    'complexity.couldIncreaseComplexity',
-    { min: 0, max: 6, maxLen: 220 }
-  );
-  const couldReduceComplexity = cleanStringArray(
-    comp.couldReduceComplexity,
-    errors,
-    'complexity.couldReduceComplexity',
-    { min: 0, max: 6, maxLen: 220 }
-  );
-  const costDrivers = cleanStringArray(bud.costDrivers, errors, 'budget.costDrivers', {
-    min: 0,
-    max: 8,
-    maxLen: 220,
-  });
 
   if (errors.length > 0) {
     throw new AppError(
@@ -821,21 +633,10 @@ export function validateProjectAnalysisOutput(
     },
     feasibility: {
       dimensions,
+      economic,
       classification: feas.classification,
       classificationReason: feas.classificationReason.trim(),
     },
-    risks,
-    budget: {
-      currency: bud.currency,
-      rateBasis: bud.rateBasis.trim(),
-      roleAllocations,
-      infrastructureCosts,
-      contingencyPercent: Math.round(Number(bud.contingencyPercent) * 10) / 10,
-      contingencyRationale: bud.contingencyRationale.trim(),
-      confidence: bud.confidence,
-      confidenceExplanation: bud.confidenceExplanation.trim(),
-      assumptions,
-      costDrivers,
-    },
+    considerations,
   };
 }

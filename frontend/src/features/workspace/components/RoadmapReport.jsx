@@ -19,6 +19,12 @@ function getStatusTone(status) {
   return 'warn';
 }
 
+function getCategoryTone(category) {
+  if (category === 'Client decision') return 'warn';
+  if (category === 'Technical prerequisite') return 'neutral';
+  return 'planned';
+}
+
 function RefTags({ ids, label }) {
   if (!Array.isArray(ids) || ids.length === 0) return null;
   return (
@@ -216,6 +222,12 @@ export function RoadmapReport({ roadmapAnalysis, projectName, embedded = false }
                 <dd className="mt-1 text-xl font-semibold text-slate-900">
                   {summary.unresolvedDecisionCount ?? unresolvedDecisions.length}
                 </dd>
+                {externalDependencies.length > 0 && (
+                  <p className="text-[11px] text-slate-500">
+                    +{externalDependencies.length} external dep
+                    {externalDependencies.length === 1 ? '' : 's'}
+                  </p>
+                )}
               </div>
             </dl>
             <p className="border-t border-slate-100 pt-3 text-xs leading-5 text-slate-600">
@@ -395,11 +407,13 @@ export function RoadmapReport({ roadmapAnalysis, projectName, embedded = false }
           </CollapsibleSection>
         )}
 
-        {/* Section E: Unresolved Decisions & External Dependencies */}
+        {/* Section E: Unresolved Decisions & External Dependencies (canonical, deduplicated) */}
         {(unresolvedDecisions.length > 0 || externalDependencies.length > 0) && (
           <CollapsibleSection
             title="Unresolved Decisions & External Dependencies"
-            meta={`${unresolvedDecisions.length + externalDependencies.length} items`}
+            meta={`${unresolvedDecisions.length + externalDependencies.length} canonical item${
+              unresolvedDecisions.length + externalDependencies.length === 1 ? '' : 's'
+            }`}
             defaultOpen
           >
             <ul className="divide-y divide-slate-100 text-xs">
@@ -408,11 +422,22 @@ export function RoadmapReport({ roadmapAnalysis, projectName, embedded = false }
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-slate-500">{item.id}</span>
-                      {item.affectedMilestoneId && (
-                        <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
-                          {item.affectedMilestoneId}
+                      <Badge tone={getCategoryTone(item.category)}>
+                        {item.category || 'Client decision'}
+                      </Badge>
+                      {(item.affectedMilestoneIds?.length > 0
+                        ? item.affectedMilestoneIds
+                        : item.affectedMilestoneId
+                          ? [item.affectedMilestoneId]
+                          : []
+                      ).map((msId) => (
+                        <span
+                          key={msId}
+                          className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-600"
+                        >
+                          {msId}
                         </span>
-                      )}
+                      ))}
                     </div>
                     <Badge tone={getStatusTone(item.status)}>{item.status}</Badge>
                   </div>
@@ -426,6 +451,29 @@ export function RoadmapReport({ roadmapAnalysis, projectName, embedded = false }
                     {item.scheduleImpact}
                   </p>
                   <RefTags ids={item.affectedTaskIds} label="Tasks" />
+
+                  {item.linkedPrerequisites?.length > 0 && (
+                    <div className="mt-2 space-y-1.5 rounded-md border border-slate-200 bg-slate-50/60 p-2.5">
+                      <p className="text-[11px] font-medium text-slate-600">
+                        Linked prerequisite{item.linkedPrerequisites.length === 1 ? '' : 's'}
+                      </p>
+                      <ul className="space-y-1.5">
+                        {item.linkedPrerequisites.map((pre) => (
+                          <li
+                            key={pre.id}
+                            className="space-y-0.5 border-l-2 border-slate-300 pl-2.5"
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[10px] text-slate-500">{pre.id}</span>
+                              <span className="font-medium text-slate-800">{pre.description}</span>
+                              <Badge tone="neutral">{pre.category}</Badge>
+                            </div>
+                            <p className="text-[11px] text-slate-600">{pre.requiredAction}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -478,7 +526,7 @@ export function RoadmapReport({ roadmapAnalysis, projectName, embedded = false }
               disabled={isAnalyzingProject}
               onClick={handleContinueToProjectAnalysis}
             >
-              {isAnalyzingProject ? 'Analysing…' : 'Continue to Risk & Feasibility Analysis'}
+              {isAnalyzingProject ? 'Analysing…' : 'Continue to Complexity & Feasibility'}
             </Button>
           </div>
         </footer>

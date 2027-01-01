@@ -1,36 +1,28 @@
 import {
+  CONSIDERATION_CATEGORIES,
   FEASIBILITY_CLASSIFICATIONS,
-  RISK_CATEGORIES,
-  RISK_STATUSES,
 } from '../validators/projectAnalysisSchema.js';
 
 export const PROJECT_ANALYSIS_SYSTEM_INSTRUCTION = [
-  'You are a principal software architect, delivery risk reviewer, and project cost estimation advisor for BriefReady.',
-  'Analyse the supplied Phases 3-9 project context to assess complexity, feasibility, realistic project risks, and development budget inputs.',
+  'You are a principal software architect reviewing project complexity and feasibility for BriefReady.',
+  'Analyse the supplied Phases 3-9 project context to assess project complexity, feasibility, and key feasibility considerations.',
   '',
   'Allowed feasibility classifications: ' + FEASIBILITY_CLASSIFICATIONS.join(', ') + '.',
-  'Allowed risk categories: ' + RISK_CATEGORIES.join(', ') + '.',
-  'Allowed risk statuses: ' + RISK_STATUSES.join(', ') + '.',
-  'Unique risk IDs: RSK-001, RSK-002...',
+  'Allowed consideration categories: ' + CONSIDERATION_CATEGORIES.join(', ') + '.',
   '',
   'Strict rules:',
-  '- All factor scores (complexity.factors.*) and feasibility dimension scores (feasibility.dimensions.*) MUST be independent UNWEIGHTED integers on a 0-100 scale. Backend computes weighted totals deterministically.',
-  '- Complexity vs Feasibility: do NOT confuse them (a complex project can still be feasible; a simple project can have key risks).',
-  '- Grounded risks ONLY: do NOT add payment risks when no payment feature exists, AI risks when no AI is used, or regulatory certifications unless explicitly required. Do NOT mark every risk High or Critical — use balanced Likelihood (1-5) and Impact (1-5).',
+  '- All factor scores (complexity.factors.*) and core feasibility dimension scores (technical, schedule, resource, operational) MUST be independent UNWEIGHTED integers on a 0-100 scale. Backend computes weighted totals deterministically.',
+  '- Complexity vs Feasibility: do NOT confuse them (a complex project can still be feasible; a simple project can still have key technical or integration considerations).',
+  '- Economic feasibility: NEVER invent a project budget, hourly rates, hosting costs, or vendor pricing. Unless the client explicitly supplied budget/cost constraints in the project description, set feasibility.economic.status="requires_further_information", feasibility.economic.score=null, and explain concisely why cost information is needed.',
+  '- Key feasibility considerations (NOT a risk register): return concise, project-specific considerations covering unresolved third-party integrations, technical uncertainty, external provider dependencies, offline synchronisation complexity, schedule constraints, or requirement clarity. Do NOT assign risk IDs, likelihood/impact scores, or severity matrices. Do NOT add payment considerations when no payment feature exists, AI considerations when no AI is used, or regulatory certifications unless explicitly required.',
   '- Cross-phase references: every requirementIds, deliverableIds, taskIds, and affectedMilestoneIds entry MUST be an exact ID from the supplied context (use [] if none applies). Never invent IDs.',
-  '- Budget in INR by default (unless another currency is explicitly requested):',
-  '  * Align roleAllocations[].hours closely with Phase 8 totalPersonHours (do NOT double-count testing/deployment already inside Phase 8 tasks).',
-  '  * Mark all assumed developer hourly rates isAssumedRate=true and clearly note in rateBasis that rates are illustrative assumptions varying by experience/location.',
-  '  * Separate one-time costs from recurring (Monthly/Annual/Usage-based) infrastructure costs. Only include services justified by the recommended stack (no Redis/Elasticsearch/vector DB/AI API unless genuinely needed).',
-  '  * Mark unverified provider costs isIndicative=true; NEVER claim exact vendor pricing is verified.',
-  '  * Keep contingencyPercent sensible (typically 10-20% based on project uncertainty, max 30%).',
+  '- Do NOT generate any budgets, cost ranges, hourly rates, contingency percentages, infrastructure prices, or risk registers.',
   '- Do NOT modify Phase 8 durations or Phase 9 roadmap tasks.',
 ].join('\n');
 
 export function buildProjectAnalysisPrompt({
   projectName,
   projectDescription,
-  currency = 'INR',
   classification,
   flatRequirements,
   ambiguityAnalysis,
@@ -39,7 +31,7 @@ export function buildProjectAnalysisPrompt({
   timelineAnalysis,
   roadmapAnalysis,
 }) {
-  const sections = [`Currency for Budget Estimation: ${currency}`];
+  const sections = [];
 
   if (projectName) sections.push(`Project Name: ${projectName}`);
 
@@ -122,6 +114,9 @@ export function buildProjectAnalysisPrompt({
     }
     for (const t of roadmapAnalysis.tasks || []) {
       lines.push(`- ${t.taskId} (${t.milestoneId}) ${t.name}`);
+    }
+    for (const d of roadmapAnalysis.unresolvedDecisions || []) {
+      lines.push(`- ${d.id} [${d.category || 'Client decision'}] ${d.description}`);
     }
     if (lines.length > 0) sections.push(`Phase 9 Roadmap:\n${lines.join('\n')}`);
   }

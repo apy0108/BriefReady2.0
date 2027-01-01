@@ -1,4 +1,5 @@
 import {
+  DECISION_CATEGORIES,
   DECISION_STATUSES,
   DURATION_UNITS,
   ROADMAP_PRIORITIES,
@@ -12,6 +13,7 @@ export const ROADMAP_SYSTEM_INSTRUCTION = [
   'Allowed duration units: ' + DURATION_UNITS.join(', ') + '.',
   'Allowed priorities: ' + ROADMAP_PRIORITIES.join(', ') + '. Do NOT mark everything Critical.',
   'Allowed statuses: ' + DECISION_STATUSES.join(', ') + '.',
+  'Allowed categories: ' + DECISION_CATEGORIES.join(', ') + '.',
   '',
   'Strict rules:',
   '- Project-specific milestones: adapt count and topics to actual complexity (e.g., simple portfolio = 2-3 milestones with NO backend/DB; hospital system or AI doc assistant = 4-6 meaningful milestones). Never pad with generic template milestones.',
@@ -21,7 +23,7 @@ export const ROADMAP_SYSTEM_INSTRUCTION = [
   '- NO circular dependencies between tasks or milestones. Never schedule a dependent task before its prerequisite.',
   '- Map EVERY supplied Phase 6 DEL-* deliverable to at least one milestone.',
   '- Parallel work: match Phase 8 team assumptions. If solo developer baseline, keep parallelWorkGroups minimal/empty or note where a second developer could split work without assuming linear speedup.',
-  '- Pending client decisions (e.g., payment provider selection): keep them visible in unresolvedDecisions — NEVER assume they are resolved.',
+  '- Pending client decisions & external dependencies (NO DUPLICATES): keep ONE canonical record per underlying issue in unresolvedDecisions (category: "Client decision"). If an external prerequisite (e.g., API access setup after choosing a provider) belongs to an unresolved decision, set externalDependencies[].relatedDecisionId to that exact DEC-* ID so it links cleanly instead of appearing twice. Use category "Technical prerequisite" for internal setup prerequisites and "External dependency" for standalone third-party items unrelated to a pending client decision. NEVER assume pending decisions are resolved.',
   '- Do NOT invent requirements, regulatory certifications, payment providers, budgets, risk scores, feasibility scores, or new technology stacks.',
   '- Return empty arrays [] when no meaningful items exist.',
 ].join('\n');
