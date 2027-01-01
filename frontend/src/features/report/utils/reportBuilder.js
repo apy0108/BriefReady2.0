@@ -82,7 +82,7 @@ function flattenReqCategories(reqObj) {
   return out;
 }
 
-function computeReportKey(sessionResult) {
+export function computeReportKey(sessionResult) {
   const name = String(sessionResult?.projectName || '')
     .trim()
     .toLowerCase();

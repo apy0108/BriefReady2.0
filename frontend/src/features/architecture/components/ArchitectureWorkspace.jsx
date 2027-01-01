@@ -5,6 +5,8 @@ import {
   formatAnalysisError,
   generateArchitecture,
 } from '../../../services/analysisApiBoundary.js';
+import { computeReportKey } from '../../report/utils/reportBuilder.js';
+import { loadReportOverrides } from '../../report/utils/reportStorage.js';
 import { useClassificationSession } from '../../workspace/context/ClassificationContext.jsx';
 import { ARCHITECTURE_TEST_FIXTURES } from '../constants/testFixtures.js';
 import { useArchitectureDiagram } from '../hooks/useArchitectureDiagram.js';
@@ -14,7 +16,7 @@ import {
   downloadPngDiagram,
   downloadSvgDiagram,
 } from '../utils/diagramExporter.js';
-import { normalizeMermaidSource } from '../utils/diagramFormatter.js';
+import { extractDiagramHeader, normalizeMermaidSource } from '../utils/diagramFormatter.js';
 import { validateDiagramSource } from '../utils/diagramValidator.js';
 import { DiagramEditor } from './DiagramEditor.jsx';
 import { DiagramRenderer } from './DiagramRenderer.jsx';
@@ -46,17 +48,45 @@ export function ArchitectureWorkspace() {
   const hydratedSourceRef = useRef('');
   const autoRepairAttemptedRef = useRef('');
 
-  // Sync generated/edited diagram from ClassificationContext into the Phase 2 workspace.
+  const {
+    handleApplySource: applyDiagramSource,
+    setProjectName: setDiagramProjectName,
+    projectName: currentDiagramProjectName,
+  } = diagram;
+
+  // Sync generated/edited diagram from ClassificationContext (or saved report override fallback)
+  // into the top-level /architecture workspace. Reset hydratedSourceRef on cleanup so React 19
+  // StrictMode remounts always complete hydration and render cleanly without extra AI calls.
   useEffect(() => {
-    const incoming = architectureResult?.mermaidSource || '';
-    if (incoming && incoming !== hydratedSourceRef.current) {
-      hydratedSourceRef.current = incoming;
-      if (sessionResult?.projectName && !diagram.projectName) {
-        diagram.setProjectName(sessionResult.projectName);
+    let resolvedSource = architectureResult?.mermaidSource || '';
+    if (!resolvedSource && sessionResult) {
+      const overrides = loadReportOverrides(computeReportKey(sessionResult));
+      if (overrides?.architecture?.mermaidSource) {
+        resolvedSource = overrides.architecture.mermaidSource;
       }
-      diagram.handleApplySource(normalizeMermaidSource(incoming));
     }
-  }, [architectureResult?.mermaidSource, diagram, sessionResult?.projectName]);
+
+    const normalized = normalizeMermaidSource(resolvedSource);
+    if (normalized && normalized !== hydratedSourceRef.current) {
+      hydratedSourceRef.current = normalized;
+      if (sessionResult?.projectName && !currentDiagramProjectName) {
+        setDiagramProjectName(sessionResult.projectName);
+      }
+      const header = (extractDiagramHeader(normalized) || '').toLowerCase();
+      const targetType = header === 'erdiagram' ? 'er' : 'system';
+      applyDiagramSource(normalized, targetType);
+    }
+
+    return () => {
+      hydratedSourceRef.current = '';
+    };
+  }, [
+    applyDiagramSource,
+    architectureResult?.mermaidSource,
+    currentDiagramProjectName,
+    sessionResult,
+    setDiagramProjectName,
+  ]);
 
   const handleGenerateFromProject = useCallback(
     async ({ skipConfirm = false, isAutoRepair = false } = {}) => {

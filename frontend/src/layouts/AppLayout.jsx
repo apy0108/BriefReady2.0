@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { GlobalReportActions } from '../features/report/components/GlobalReportActions.jsx';
+import { useClassificationSession } from '../features/workspace/context/ClassificationContext.jsx';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', end: true },
@@ -23,8 +24,25 @@ function mobileLinkClass({ isActive }) {
 export function AppLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const { sessionResult } = useClassificationSession();
+  const lastWorkspaceRouteRef = useRef('/workspace/classification');
+
+  const hasActiveProject = Boolean(
+    sessionResult?.classification || sessionResult?.projectDescription
+  );
   const isWorkspaceRoute =
     location.pathname.startsWith('/workspace') || location.pathname.startsWith('/architecture');
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/workspace/')) {
+      lastWorkspaceRouteRef.current = location.pathname;
+    }
+  }, [location.pathname]);
+
+  const workspaceTarget = hasActiveProject ? lastWorkspaceRouteRef.current : '/workspace';
+  const navItems = NAV_ITEMS.map((item) =>
+    item.label === 'Project Workspace' ? { ...item, to: workspaceTarget } : item
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
@@ -58,8 +76,8 @@ export function AppLayout() {
               aria-label="Primary navigation"
               className="hidden items-center gap-5 md:flex lg:gap-7"
             >
-              {NAV_ITEMS.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} className={desktopLinkClass}>
+              {navItems.map((item) => (
+                <NavLink key={item.label} to={item.to} end={item.end} className={desktopLinkClass}>
                   {item.label}
                 </NavLink>
               ))}
@@ -91,8 +109,8 @@ export function AppLayout() {
             className="border-t border-slate-100 bg-white px-4 py-2.5 md:hidden"
           >
             <ul className="space-y-1">
-              {NAV_ITEMS.map((item) => (
-                <li key={item.to}>
+              {navItems.map((item) => (
+                <li key={item.label}>
                   <NavLink
                     to={item.to}
                     end={item.end}
@@ -130,7 +148,7 @@ export function AppLayout() {
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>BriefReady</span>
           <div className="flex flex-wrap items-center gap-5">
-            <Link to="/workspace" className="hover:text-slate-900">
+            <Link to={workspaceTarget} className="hover:text-slate-900">
               Project Workspace
             </Link>
             <Link to="/architecture" className="hover:text-slate-900">

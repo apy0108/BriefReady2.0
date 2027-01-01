@@ -30,6 +30,7 @@ export function useArchitectureDiagram() {
   const renderSeqRef = useRef(0);
   const debounceTimerRef = useRef(null);
   const lastRenderedKeyRef = useRef('');
+  const mountedRef = useRef(true);
 
   const clearPendingTimer = useCallback(() => {
     if (debounceTimerRef.current !== null) {
@@ -62,8 +63,8 @@ export function useArchitectureDiagram() {
 
     try {
       const result = await renderMermaidDiagram(inputSource, { diagramTypeId: targetType });
-      if (seq !== renderSeqRef.current) {
-        return; // Outdated render; discard.
+      if (!mountedRef.current || seq !== renderSeqRef.current) {
+        return; // Outdated render or unmounted; discard.
       }
 
       const previewUpdateMs = Math.round((performance.now() - totalStart) * 100) / 100;
@@ -97,7 +98,7 @@ export function useArchitectureDiagram() {
         cacheHit: Boolean(result.metrics?.cacheHit),
       });
     } catch {
-      if (seq !== renderSeqRef.current) {
+      if (!mountedRef.current || seq !== renderSeqRef.current) {
         return;
       }
       lastRenderedKeyRef.current = '';
@@ -121,12 +122,16 @@ export function useArchitectureDiagram() {
   );
 
   const handleApplySource = useCallback(
-    (nextSource) => {
+    (nextSource, overrideType = null) => {
       clearPendingTimer();
+      const targetType = overrideType || diagramType;
+      if (overrideType && overrideType !== diagramType) {
+        setDiagramType(overrideType);
+      }
       setSource(nextSource);
       setActiveFixtureLabel(null);
       lastRenderedKeyRef.current = '';
-      return executeRender(nextSource, diagramType, { force: true });
+      return executeRender(nextSource, targetType, { force: true });
     },
     [clearPendingTimer, diagramType, executeRender]
   );
@@ -193,9 +198,10 @@ export function useArchitectureDiagram() {
   }, [clearPendingTimer]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       clearPendingTimer();
-      renderSeqRef.current += 1;
     };
   }, [clearPendingTimer]);
 

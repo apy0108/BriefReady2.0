@@ -32,13 +32,26 @@ function createEmptyStageStates() {
   }, {});
 }
 
-function loadPersistedWorkspace() {
-  if (typeof window === 'undefined' || !window.sessionStorage) return null;
+function readStorageSnapshot(storage) {
+  if (!storage) return null;
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadPersistedWorkspace() {
+  if (typeof window === 'undefined') return null;
+  try {
+    // Prefer sessionStorage for the active tab, with localStorage fallback so direct links
+    // (such as /workspace/scope) and refreshes preserve project context reliably.
+    const parsed =
+      readStorageSnapshot(window.sessionStorage) || readStorageSnapshot(window.localStorage);
+    if (!parsed) return null;
 
     // Never resume an old "in_progress" spinner after a page reload.
     const restoredStages = createEmptyStageStates();
@@ -72,18 +85,29 @@ function loadPersistedWorkspace() {
 }
 
 function persistWorkspace(snapshot) {
-  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  if (typeof window === 'undefined') return;
+  const serialized = JSON.stringify(snapshot);
   try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    window.sessionStorage?.setItem(STORAGE_KEY, serialized);
+  } catch {
+    // Ignore storage quota or privacy-mode errors gracefully.
+  }
+  try {
+    window.localStorage?.setItem(STORAGE_KEY, serialized);
   } catch {
     // Ignore storage quota or privacy-mode errors gracefully.
   }
 }
 
 function clearPersistedWorkspace() {
-  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.removeItem(STORAGE_KEY);
+    window.sessionStorage?.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors gracefully.
+  }
+  try {
+    window.localStorage?.removeItem(STORAGE_KEY);
   } catch {
     // Ignore storage access errors gracefully.
   }
