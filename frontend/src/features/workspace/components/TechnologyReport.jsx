@@ -27,6 +27,12 @@ function getComplexityLabel(score) {
   return 'Very high';
 }
 
+function getComplexityTone(score) {
+  if (score <= 3) return 'active';
+  if (score <= 6) return 'warn';
+  return 'error';
+}
+
 function StackComponentsList({ components }) {
   if (!components) return null;
   const rows = COMPONENT_LABELS.filter(
@@ -77,12 +83,22 @@ function ComparisonTable({ rows, stackOptions, showDomain = false }) {
                 <td className="py-3 pr-4 font-medium text-slate-900">{row.criterion}</td>
                 {stackOptions.map((stack) => {
                   const cell = byId.get(stack.stackId);
+                  const isComplexityRow = /^(development\s+)?complexity$/i.test(row.criterion);
+                  const badgeTone = isComplexityRow
+                    ? getComplexityTone(stack.complexityScore)
+                    : getRatingTone(cell?.rating);
+                  const badgeLabel = isComplexityRow
+                    ? getComplexityLabel(stack.complexityScore)
+                    : cell?.rating;
+                  const cellText = isComplexityRow
+                    ? `${getComplexityLabel(stack.complexityScore)} (${stack.complexityScore}/10)`
+                    : cell?.value;
                   return (
                     <td key={stack.stackId} className="py-3 pr-4 text-slate-700">
-                      {cell ? (
+                      {cell || isComplexityRow ? (
                         <div className="space-y-1">
-                          <Badge tone={getRatingTone(cell.rating)}>{cell.rating}</Badge>
-                          <p className="leading-5">{cell.value}</p>
+                          <Badge tone={badgeTone}>{badgeLabel}</Badge>
+                          <p className="leading-5">{cellText}</p>
                         </div>
                       ) : (
                         '—'

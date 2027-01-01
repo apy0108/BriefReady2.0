@@ -8,6 +8,16 @@ import { LoadingState } from '../../../components/ui/LoadingState.jsx';
 import { recommendTechnology, formatAnalysisError } from '../../../services/analysisApiBoundary.js';
 import { useClassificationSession } from '../context/ClassificationContext.jsx';
 
+function getExclusionBadge(exclusionType) {
+  if (exclusionType === 'explicit') {
+    return { tone: 'neutral', label: 'Explicitly excluded' };
+  }
+  if (exclusionType === 'requires_clarification') {
+    return { tone: 'warn', label: 'Requires clarification' };
+  }
+  return { tone: 'planned', label: 'Proposed exclusion' };
+}
+
 function getStatusTone(status) {
   if (status === 'Confirmed') return 'active';
   if (status === 'Requires clarification' || status === 'Pending decision') return 'warn';
@@ -314,11 +324,10 @@ export function ScopeReport({ scopeAnalysis, projectName, embedded = false, mode
                               {item.featureName}
                             </span>
                           </div>
-                          <Badge tone="neutral">
-                            {item.exclusionType === 'explicit'
-                              ? 'Explicitly excluded'
-                              : 'Suggested exclusion'}
-                          </Badge>
+                          {(() => {
+                            const ex = getExclusionBadge(item.exclusionType);
+                            return <Badge tone={ex.tone}>{ex.label}</Badge>;
+                          })()}
                         </div>
                         <p className="text-xs leading-5 text-slate-600">{item.description}</p>
                       </li>

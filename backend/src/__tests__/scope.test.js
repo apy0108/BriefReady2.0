@@ -169,6 +169,34 @@ describe('validateScopeRequest & validateScopeOutput', () => {
     const badAnswerType = structuredClone(VALID_SCOPE);
     badAnswerType.clarificationQuestions[0].answerType = 'Dropdown';
     assert.throws(() => validateScopeOutput(badAnswerType, opts), { code: 'AI_INVALID_RESPONSE' });
+
+    const threeExclusions = structuredClone(VALID_SCOPE);
+    threeExclusions.outOfScope = [
+      {
+        id: 'OOS-001',
+        featureName: 'Word Document Support',
+        description: 'Only PDF uploads were requested; non-PDF formats are deferred.',
+        exclusionType: 'proposed_exclusion',
+      },
+      {
+        id: 'OOS-002',
+        featureName: 'Public Sharing',
+        description: 'Confirm whether users should share documents externally.',
+        exclusionType: 'requires_clarification',
+      },
+      {
+        id: 'OOS-003',
+        featureName: 'On-premise Hosting',
+        description: 'Explicitly rejected by client.',
+        exclusionType: 'explicit',
+      },
+    ];
+    const validatedEx = validateScopeOutput(threeExclusions, opts);
+    assert.equal(validatedEx.outOfScope.length, 3);
+
+    const badExclusion = structuredClone(threeExclusions);
+    badExclusion.outOfScope[0].exclusionType = 'suggested_for_approval';
+    assert.throws(() => validateScopeOutput(badExclusion, opts), { code: 'AI_INVALID_RESPONSE' });
   });
 });
 

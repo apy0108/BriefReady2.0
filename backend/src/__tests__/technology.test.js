@@ -149,6 +149,14 @@ describe('validateTechnologyRequest & validateTechnologyOutput', () => {
     });
     // 90*0.3 + 90*0.25 + 85*0.15 + 85*0.1 + 90*0.1 + 80*0.1 = 27+22.5+12.75+8.5+9+8 = 87.75 -> 88
     assert.equal(validated.stackOptions[0].technicalSuitabilityScore, 88);
+    // Single source of truth: complexity labels in standardComparison always match stackOptions[].complexityScore
+    const complexityRow = validated.standardComparison.find(
+      (r) => r.criterion === 'Development complexity'
+    );
+    assert.equal(complexityRow.values[0].value, 'Moderate (4/10)');
+    assert.equal(complexityRow.values[1].value, 'Moderate (5/10)');
+    assert.equal(complexityRow.values[0].rating, 'Moderate');
+    assert.equal(complexityRow.values[1].rating, 'Moderate');
     const summary = buildTechnologySummary(validated);
     assert.equal(summary.stackCount, 2);
     assert.equal(summary.recommendedStackId, 'STACK-A');
@@ -176,6 +184,34 @@ describe('validateTechnologyRequest & validateTechnologyOutput', () => {
     const badReqRef = structuredClone(VALID_TECH);
     badReqRef.technologyRecommendations[0].relatedRequirementIds = ['FR-999'];
     assert.throws(() => validateTechnologyOutput(badReqRef, opts), { code: 'AI_INVALID_RESPONSE' });
+
+    // Conflicting model text in standardComparison is deterministically overwritten from complexityScore.
+    const conflict = structuredClone(VALID_TECH);
+    conflict.stackOptions[1].complexityScore = 5;
+    conflict.standardComparison[0].values[1] = {
+      stackId: 'STACK-B',
+      value: 'Very high complexity',
+      rating: 'Low',
+    };
+    const normalized = validateTechnologyOutput(conflict, opts);
+    assert.equal(normalized.standardComparison[0].values[1].value, 'Moderate (5/10)');
+    assert.equal(normalized.standardComparison[0].values[1].rating, 'Moderate');
+
+    // Object Storage is supported as a dedicated category separate from relational/vector storage.
+    const withStorage = structuredClone(VALID_TECH);
+    withStorage.technologyRecommendations.push({
+      id: 'TECH-002',
+      name: 'Cloudflare R2',
+      category: 'Object Storage',
+      reason: 'Stores original uploaded PDF binaries separately from database metadata.',
+      problemSolved: 'Durable binary file storage.',
+      advantage: 'Zero egress fees.',
+      limitation: 'Requires signed URL access logic.',
+      necessity: 'required',
+      relatedRequirementIds: [],
+    });
+    const validatedStorage = validateTechnologyOutput(withStorage, opts);
+    assert.equal(validatedStorage.technologyRecommendations[1].category, 'Object Storage');
   });
 });
 

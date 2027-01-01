@@ -5,7 +5,11 @@ import { validateClassifyRequest } from './classificationSchema.js';
 export const OBJECTIVE_TYPES = Object.freeze(['explicit', 'proposed']);
 export const EVIDENCE_LEVELS = Object.freeze(['explicit', 'directly_implied', 'proposed']);
 export const SCOPE_STATUSES = Object.freeze(['Confirmed', 'Proposed', 'Requires clarification']);
-export const EXCLUSION_TYPES = Object.freeze(['explicit', 'suggested_for_approval']);
+export const EXCLUSION_TYPES = Object.freeze([
+  'explicit',
+  'proposed_exclusion',
+  'requires_clarification',
+]);
 export const DELIVERABLE_CATEGORIES = Object.freeze([
   'UI/UX design',
   'Frontend application',

@@ -6,6 +6,7 @@ export const TECH_CATEGORIES = Object.freeze([
   'Frontend',
   'Backend',
   'Database',
+  'Object Storage',
   'Mobile',
   'Cloud & Deployment',
   'Authentication',
@@ -13,6 +14,22 @@ export const TECH_CATEGORIES = Object.freeze([
   'Caching & Messaging',
   'Other',
 ]);
+
+/**
+ * Single source of truth for complexity labels derived from validated 1-10 scores.
+ */
+export function getComplexityLabel(score) {
+  if (score <= 3) return 'Low';
+  if (score <= 6) return 'Moderate';
+  if (score <= 8) return 'High';
+  return 'Very high';
+}
+
+function getComplexityRating(score) {
+  if (score <= 3) return 'High';
+  if (score <= 6) return 'Moderate';
+  return 'Low';
+}
 
 export const TECH_NECESSITY_LEVELS = Object.freeze(['required', 'optional']);
 export const ADVANCED_COMPARISON_DOMAINS = Object.freeze([
@@ -595,13 +612,28 @@ export function validateTechnologyOutput(raw, { knownRequirementIds = new Set() 
     })
     .filter(Boolean);
 
-  const standardComparison = validateComparisonRows(
+  const standardComparisonRaw = validateComparisonRows(
     raw.standardComparison,
     stackIds,
     errors,
     'standardComparison',
     false
   );
+
+  // Enforce single source of truth: complexity labels in standardComparison always match stackOptions[].complexityScore.
+  const standardComparison = standardComparisonRaw.map((row) => {
+    if (!/^(development\s+)?complexity$/i.test(row.criterion)) {
+      return row;
+    }
+    return {
+      ...row,
+      values: stackOptions.map((stack) => ({
+        stackId: stack.stackId,
+        value: `${getComplexityLabel(stack.complexityScore)} (${stack.complexityScore}/10)`,
+        rating: getComplexityRating(stack.complexityScore),
+      })),
+    };
+  });
 
   const advancedComparison = validateComparisonRows(
     raw.advancedComparison,
