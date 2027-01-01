@@ -12,7 +12,7 @@ import {
 } from '../constants/analysisSections.js';
 
 describe('analysisSections registry', () => {
-  it('registers all 7 active sections in order and keeps future sections unimplemented', () => {
+  it('registers all 8 active sections in order and keeps future sections unimplemented', () => {
     assert.deepEqual(
       ANALYSIS_SECTIONS.map((s) => s.id),
       [
@@ -23,6 +23,7 @@ describe('analysisSections registry', () => {
         'questions',
         'technology',
         'timeline',
+        'roadmap',
       ]
     );
     assert.equal(
@@ -35,16 +36,17 @@ describe('analysisSections registry', () => {
     );
     assert.deepEqual(
       FUTURE_ANALYSIS_SECTIONS.map((s) => s.phase),
-      [9, 10, 11, 13]
+      [10, 11, 13]
     );
   });
 
-  it('resolves routes accurately including classification, timeline, and trailing slashes', () => {
+  it('resolves routes accurately including classification, timeline, roadmap, and trailing slashes', () => {
     assert.equal(getSectionByRoute('/workspace/classification')?.id, 'classification');
     assert.equal(getSectionByRoute('/workspace/scope')?.id, 'scope');
     assert.equal(getSectionByRoute('/workspace/questions/')?.id, 'questions');
     assert.equal(getSectionByRoute('/workspace/questions')?.stageKey, 'scope');
     assert.equal(getSectionByRoute('/workspace/timeline')?.id, 'timeline');
+    assert.equal(getSectionByRoute('/workspace/roadmap')?.id, 'roadmap');
     assert.equal(getSectionByRoute('/workspace/unknown'), null);
   });
 
@@ -55,7 +57,8 @@ describe('analysisSections registry', () => {
     assert.equal(getNextSection('scope')?.id, 'questions');
     assert.equal(getNextSection('questions')?.id, 'technology');
     assert.equal(getNextSection('technology')?.id, 'timeline');
-    assert.equal(getNextSection('timeline'), null);
+    assert.equal(getNextSection('timeline')?.id, 'roadmap');
+    assert.equal(getNextSection('roadmap'), null);
     assert.equal(getNextSection('nonexistent'), null);
   });
 
@@ -67,17 +70,25 @@ describe('analysisSections registry', () => {
       'scope',
       'technology',
       'timeline',
+      'roadmap',
     ]);
     assert.deepEqual(getDownstreamStages('requirements'), [
       'ambiguities',
       'scope',
       'technology',
       'timeline',
+      'roadmap',
     ]);
-    assert.deepEqual(getDownstreamStages('ambiguities'), ['scope', 'technology', 'timeline']);
-    assert.deepEqual(getDownstreamStages('scope'), ['technology', 'timeline']);
-    assert.deepEqual(getDownstreamStages('technology'), ['timeline']);
-    assert.deepEqual(getDownstreamStages('timeline'), []);
+    assert.deepEqual(getDownstreamStages('ambiguities'), [
+      'scope',
+      'technology',
+      'timeline',
+      'roadmap',
+    ]);
+    assert.deepEqual(getDownstreamStages('scope'), ['technology', 'timeline', 'roadmap']);
+    assert.deepEqual(getDownstreamStages('technology'), ['timeline', 'roadmap']);
+    assert.deepEqual(getDownstreamStages('timeline'), ['roadmap']);
+    assert.deepEqual(getDownstreamStages('roadmap'), []);
   });
 
   it('derives section statuses and checks dependency readiness', () => {

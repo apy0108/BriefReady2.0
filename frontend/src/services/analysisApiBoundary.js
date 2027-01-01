@@ -6,6 +6,7 @@ const AMBIGUITIES_TIMEOUT_MS = 45000;
 const SCOPE_TIMEOUT_MS = 55000;
 const TECHNOLOGY_TIMEOUT_MS = 65000;
 const TIMELINE_TIMEOUT_MS = 65000;
+const ROADMAP_TIMEOUT_MS = 65000;
 
 /**
  * Calls the backend project classification endpoint (`POST /api/classify`).
@@ -204,6 +205,48 @@ export function estimateTimeline({
       ...(ambiguityAnalysis ? { ambiguityAnalysis } : {}),
       ...(scopeAnalysis ? { scopeAnalysis } : {}),
       ...(technologyAnalysis ? { technologyAnalysis } : {}),
+    }),
+  });
+}
+
+/**
+ * Calls the backend development roadmap endpoint (`POST /api/generate-roadmap`).
+ */
+export function generateRoadmap({
+  projectName = '',
+  projectDescription,
+  classification = null,
+  requirements = null,
+  ambiguityAnalysis = null,
+  scopeAnalysis = null,
+  technologyAnalysis = null,
+  timelineAnalysis = null,
+  signal,
+}) {
+  return apiRequest('/api/generate-roadmap', {
+    method: 'POST',
+    timeoutMs: ROADMAP_TIMEOUT_MS,
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      projectName: projectName.trim(),
+      projectDescription: projectDescription.trim(),
+      ...(classification
+        ? {
+            classification: {
+              primaryCategory: classification.primaryCategory,
+              projectType: classification.projectType,
+              platform: classification.platform,
+            },
+          }
+        : {}),
+      ...(requirements ? { requirements } : {}),
+      ...(ambiguityAnalysis ? { ambiguityAnalysis } : {}),
+      ...(scopeAnalysis ? { scopeAnalysis } : {}),
+      ...(technologyAnalysis ? { technologyAnalysis } : {}),
+      ...(timelineAnalysis ? { timelineAnalysis } : {}),
     }),
   });
 }

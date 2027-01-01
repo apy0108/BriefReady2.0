@@ -12,8 +12,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Complete |
 | Phase 6 | Project Scope, Deliverables, and Client Questions | Complete |
 | Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Complete |
-| Phase 8 | Timeline and Effort Estimation | Complete (awaiting review) |
-| Phase 9 | Development Roadmap Generation | Planned |
+| Phase 8 | Timeline and Effort Estimation | Complete |
+| Phase 9 | Development Roadmap Generation | Complete (awaiting review) |
 | Phase 10 | Risk, Feasibility, Complexity, and Budget Analysis | Planned |
 | Phase 11 | PDF Upload and Document Analysis | Planned |
 | Phase 12 | One-Click Analysis Orchestration | Planned |
@@ -82,8 +82,11 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - Integrated as tab 7 (`/workspace/timeline`) in the unified analysis workspace with expandable task table, stage bars, schedule dependencies, non-linear team scenarios, assumptions, confidence, schedule concerns, and disabled **Continue to Development Roadmap** (`Coming in Phase 9`).
 - Verified with unit tests and 6 genuine live Gemini test scenarios (cake shop, learning platform, Android expense tracker, simple portfolio, AI document assistant, hospital management system).
 
-### Phase 9 — Development Roadmap
-- Phased delivery milestones mapped to scope and deliverables.
+### Phase 9 — Development Roadmap Generation (Current)
+- Modular `roadmapSchema.js`, `roadmapScheduler.js`, `roadmapPrompt.js`, `roadmapAnalyzer.js`, and `POST /api/generate-roadmap` reusing `geminiProvider.js`.
+- 3-color DFS circular dependency rejection, deterministic deliverable/requirement coverage validation, relative Gantt week coordinate calculation, and strict Phase 8 estimate preservation.
+- Integrated as tab 8 (`/workspace/roadmap`) in the unified analysis workspace with a lightweight CSS Gantt timeline, expandable milestones, parallel work groups, unresolved decisions, and disabled **Continue to Risk & Feasibility Analysis** (`Coming in Phase 10`).
+- Verified with unit tests and 6 genuine live Gemini test scenarios (cake shop, learning platform, Android expense tracker, simple portfolio, AI document assistant, hospital management system).
 
 ### Phase 10 — Risk, Feasibility, Complexity, and Budget Analysis
 - Technical and project risks with mitigations, complexity/feasibility scores, and budget estimation ranges.

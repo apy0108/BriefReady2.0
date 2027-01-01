@@ -10,6 +10,7 @@ export const WORKFLOW_STAGES = Object.freeze([
   'scope',
   'technology',
   'timeline',
+  'roadmap',
 ]);
 
 export const STAGE_LABELS = Object.freeze({
@@ -19,6 +20,7 @@ export const STAGE_LABELS = Object.freeze({
   scope: 'Project Scope & Deliverables',
   technology: 'Technology Recommendations',
   timeline: 'Timeline & Effort Estimation',
+  roadmap: 'Development Roadmap',
 });
 
 export const STAGE_DEPENDENCIES = Object.freeze({
@@ -28,6 +30,7 @@ export const STAGE_DEPENDENCIES = Object.freeze({
   scope: ['requirements', 'ambiguities'],
   technology: ['requirements', 'scope'],
   timeline: ['scope', 'technology'],
+  roadmap: ['scope', 'timeline'],
 });
 
 export const ANALYSIS_SECTIONS = Object.freeze([
@@ -108,6 +111,17 @@ export const ANALYSIS_SECTIONS = Object.freeze([
     implemented: true,
     viewMode: 'timeline',
   },
+  {
+    id: 'roadmap',
+    label: 'Development Roadmap',
+    shortLabel: 'Roadmap',
+    route: '/workspace/roadmap',
+    phase: 9,
+    stageKey: 'roadmap',
+    dependsOn: ['scope', 'timeline'],
+    implemented: true,
+    viewMode: 'roadmap',
+  },
 ]);
 
 /**
@@ -115,15 +129,6 @@ export const ANALYSIS_SECTIONS = Object.freeze([
  * Kept separate from active navigation so unfinished features are never exposed as functional.
  */
 export const FUTURE_ANALYSIS_SECTIONS = Object.freeze([
-  {
-    id: 'roadmap',
-    label: 'Development Roadmap',
-    route: '/workspace/roadmap',
-    phase: 9,
-    stageKey: 'roadmap',
-    dependsOn: ['timeline'],
-    implemented: false,
-  },
   {
     id: 'risk',
     label: 'Risk & Feasibility Analysis',

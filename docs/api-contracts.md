@@ -404,6 +404,40 @@ Generates realistic duration estimates (best-case, expected, conservative), PERT
 - All cross-phase references (`relatedRequirementIds`, `relatedDeliverableIds`, `relatedPhase6DependencyId`, `dependencyIds`, `stageEstimates[].taskIds`) are validated strictly; self-cycles are rejected.
 - `minimumHours <= estimatedHours <= maximumHours` must hold; backend applies PERT `(O + 4M + P) / 6`, computes aggregate totals/stage rollups, and enforces monotonic scenario ordering.
 
+### `POST /api/generate-roadmap` (Phase 9)
+
+Generates a project-specific, dependency-aware development roadmap with milestones, sequenced tasks, parallel work groups, deliverable mapping, unresolved decisions, external dependencies, and relative Gantt coordinates aligned to Phase 8 estimates.
+
+**Request body:** `{ projectName?, projectDescription, classification?, requirements?, ambiguityAnalysis?, scopeAnalysis?, technologyAnalysis?, timelineAnalysis? }`
+
+**Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "roadmapAnalysis": {
+      "projectSummary": { "projectName": "", "recommendedStack": "", "overview": "", "sequencingRationale": "", "expectedDuration": 0, "durationUnit": "weeks", "totalEffortHours": 0, "totalEffortDays": 0, "estimationSource": "" },
+      "milestones": [],
+      "tasks": [],
+      "parallelWorkGroups": [],
+      "externalDependencies": [],
+      "unresolvedDecisions": [],
+      "scheduleNotes": [],
+      "gantt": { "totalWeeks": 0, "bars": [] },
+      "validation": { "unmappedDeliverables": [], "unmappedRequirements": [], "warnings": [], "hasCircularDependencies": false },
+      "summary": {}
+    }
+  },
+  "meta": { "requestId": "...", "durationMs": 0, "model": "gemini-3.5-flash-lite", "providerLatencyMs": 0 }
+}
+```
+
+**Validation rules:**
+- Milestone IDs (`MS-*`), roadmap task IDs (`RD-*`), and group IDs (`PWG-*`) must be unique.
+- All cross-phase references (`sourceTimelineTaskId`, `requirementIds`, `deliverableIds`, `milestoneId`, `dependencyIds`, `affectedMilestoneId`, `affectedTaskIds`) are validated strictly.
+- Circular dependencies across tasks or milestones are rejected deterministically via 3-color DFS (`502 AI_INVALID_RESPONSE`).
+
 ## Guidelines for Future Endpoints
 
 1. Parse JSON request bodies via `readJsonWithLimit(request, config.maxRequestBodyBytes)`.

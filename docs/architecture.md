@@ -149,7 +149,23 @@ Key design choices:
 - **Deterministic PERT & totals:** Gemini supplies task optimistic/likely/pessimistic ranges; `timelineCalculator.js` applies `(O + 4M + P) / 6`, computes `totalPersonHours` / `totalPersonDays`, rolls up stage effort, and verifies `bestCase ≤ expected ≤ conservative`.
 - **Unified workspace tab 7:** Registered in `analysisSections.js` with `sessionStorage` persistence and sequential execution after Phase 7.
 
-## AI Integration Boundary (Phase 9+)
+## Development Roadmap Generation (Phase 9)
+
+Reuses the shared `geminiProvider.js`, `flattenRequirements()`, `ClassificationContext.jsx`, and `UnifiedAnalysisWorkspace.jsx`:
+
+```text
+Timeline -> analysisApiBoundary.generateRoadmap() -> POST /api/generate-roadmap
+  -> roadmapAnalyzer.js (roadmapPrompt.js + geminiProvider.js + roadmapSchema.js)
+  + roadmapScheduler.js (DFS cycle detection, Phase 8 estimate preservation, deliverable mapping, Gantt bars)
+  -> RoadmapReport (/workspace/roadmap)
+```
+
+Key design choices:
+- **Deterministic graph checks:** Rejects task or milestone dependency cycles via 3-color DFS before returning.
+- **Phase 8 preservation:** Maps roadmap tasks to Phase 8 `TASK-*` IDs by reference and preserves `expectedDuration` and `totalPersonHours` without overwriting them.
+- **Unified workspace tab 8:** Registered in `analysisSections.js` with a lightweight CSS relative Gantt timeline (no heavy charting library).
+
+## AI Integration Boundary (Phase 10+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 

@@ -1,6 +1,7 @@
 import { AppError, ErrorCodes } from '../utils/errors.js';
 import { handleAnalyzeAmbiguities } from './analyzeAmbiguities.js';
 import { handleAnalyzeRequirements } from './analyzeRequirements.js';
+import { handleGenerateRoadmap } from './analyzeRoadmap.js';
 import { handleAnalyzeScope } from './analyzeScope.js';
 import { handleEstimateTimeline } from './analyzeTimeline.js';
 import { handleClassify } from './classify.js';
@@ -52,6 +53,12 @@ const ROUTES = new Map([
     '/api/estimate-timeline',
     {
       POST: handleEstimateTimeline,
+    },
+  ],
+  [
+    '/api/generate-roadmap',
+    {
+      POST: handleGenerateRoadmap,
     },
   ],
 ]);

@@ -1,9 +1,10 @@
 import { Fragment, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Card, CardBody, CardHeader } from '../../../components/ui/Card.jsx';
 import { CollapsibleSection } from '../../../components/ui/CollapsibleSection.jsx';
+import { useClassificationSession } from '../context/ClassificationContext.jsx';
 
 function getConfidenceTone(level) {
   if (level === 'High') return 'active';
@@ -53,9 +54,24 @@ function RefTags({ ids, label }) {
 }
 
 export function TimelineReport({ timelineAnalysis, projectName, embedded = false }) {
+  const navigate = useNavigate();
+  const { runStage, stageStates } = useClassificationSession();
   const [expandedTaskIds, setExpandedTaskIds] = useState(() => new Set());
+  const [standaloneRunning, setStandaloneRunning] = useState(false);
 
   if (!timelineAnalysis) return null;
+
+  const isGeneratingRoadmap = standaloneRunning || stageStates?.roadmap?.status === 'in_progress';
+  const handleContinueToRoadmap = async () => {
+    if (isGeneratingRoadmap) return;
+    setStandaloneRunning(true);
+    try {
+      const res = await runStage('roadmap', { force: true });
+      if (res.ok) navigate('/workspace/roadmap');
+    } finally {
+      setStandaloneRunning(false);
+    }
+  };
 
   const {
     projectSummary = {},
@@ -578,9 +594,13 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
           </Link>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <Badge tone="planned">Coming in Phase 9</Badge>
-            <Button type="button" variant="primary" disabled aria-disabled="true">
-              Continue to Development Roadmap
+            <Button
+              type="button"
+              variant="primary"
+              disabled={isGeneratingRoadmap}
+              onClick={handleContinueToRoadmap}
+            >
+              {isGeneratingRoadmap ? 'Generating…' : 'Continue to Development Roadmap'}
             </Button>
           </div>
         </footer>

@@ -4,7 +4,7 @@ BriefReady 2.0 is an AI-powered project requirement analysis and planning platfo
 
 **Target users:** freelance developers, freelance designers, small development teams, small digital agencies, and independent consultants.
 
-> **Status:** Phase 8 complete (Gemini classification, requirements, ambiguity & traceability, scope & deliverables, technology recommendations, and PERT-based timeline & effort estimation across the unified `/workspace/*` workflow). Roadmaps, risks, budgets, and PDF extraction are scheduled for Phase 9+.
+> **Status:** Phase 9 complete (Gemini classification, requirements, ambiguity & traceability, scope & deliverables, technology recommendations, PERT timeline & effort estimation, and dependency-aware development roadmap across the unified `/workspace/*` workflow). Risk/feasibility/budget analysis, PDF extraction, and report export are scheduled for Phase 10+.
 
 ## Planned Capabilities
 
@@ -95,6 +95,7 @@ Never store secrets in `VITE_*` variables because Vite embeds them in client bun
 | `/workspace/scope` | Lazy | Objectives, in/out-of-scope, boundaries, deliverables checklist, acceptance criteria, clarification questions, and dependencies |
 | `/workspace/technology` | Lazy | Recommended stack, alternatives, standard & advanced comparisons, complexity/feasibility/suitability scores, and optional technologies |
 | `/workspace/timeline` | Lazy | Best-case/expected/conservative durations, PERT effort breakdown, stage estimates, schedule dependencies, team scenarios, assumptions & confidence |
+| `/workspace/roadmap` | Lazy | Relative Gantt-style timeline, milestones, sequenced tasks, deliverable mapping, parallel work groups, unresolved decisions & cycle validation |
 | `/architecture` | Lazy | Client-side Mermaid.js Architecture Diagram Workspace (render, edit, validate, sanitize, zoom/pan, SVG/PNG export) |
 | `/about` | Lazy | Product overview, engineering principles, and delivery phase status |
 
