@@ -23,6 +23,13 @@ function getDepStatusTone(status) {
   return 'warn';
 }
 
+function getScopeBadge(scope) {
+  if (scope === 'Confirmed') return { tone: 'active', label: 'Confirmed' };
+  if (scope === 'Directly implied') return { tone: 'neutral', label: 'Directly implied' };
+  if (scope === 'Conditional') return { tone: 'warn', label: 'Conditional' };
+  return { tone: 'planned', label: 'Optional' };
+}
+
 function formatDuration(duration, unit) {
   const label = duration === 1 && unit?.endsWith('s') ? unit.slice(0, -1) : unit;
   return `${duration} ${label}`;
@@ -199,11 +206,48 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
                 </dd>
               </div>
             </dl>
-            <p className="border-t border-slate-100 pt-3 text-xs leading-5 text-slate-600">
-              Effort measures total hands-on work across tasks (person-hours/person-days). Calendar
-              duration reflects elapsed working time accounting for task dependencies and parallel
-              work. {projectSummary.estimationBasis || ''}
-            </p>
+            {effortSummary.scopeBreakdown && (
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-4">
+                <div>
+                  <dt className="text-slate-500">Confirmed scope</dt>
+                  <dd className="mt-0.5 font-mono font-semibold text-slate-900">
+                    {effortSummary.scopeBreakdown.confirmedScopeHours} hrs
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Conditional effort</dt>
+                  <dd className="mt-0.5 font-mono font-semibold text-amber-800">
+                    {effortSummary.scopeBreakdown.conditionalEffortHours} hrs
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Optional add-ons</dt>
+                  <dd className="mt-0.5 font-mono font-medium text-slate-700">
+                    {effortSummary.scopeBreakdown.optionalEffortHours} hrs
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Total incl. conditional</dt>
+                  <dd className="mt-0.5 font-mono font-semibold text-slate-900">
+                    {effortSummary.scopeBreakdown.totalWithConditionalHours} hrs
+                  </dd>
+                </div>
+              </dl>
+            )}
+            <div className="space-y-1.5 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-600">
+              <p>
+                {effortSummary.reconciliation?.explanation ||
+                  `Effort measures total hands-on work across tasks (person-hours/person-days). Calendar duration reflects elapsed working time accounting for task dependencies and parallel work. ${projectSummary.estimationBasis || ''}`}
+              </p>
+              {effortSummary.reconciliation && (
+                <p className="text-[11px] text-slate-500">
+                  Stage/task reconciliation: {effortSummary.reconciliation.stageEffortSum} hrs vs{' '}
+                  {effortSummary.reconciliation.taskEffortSum} hrs (
+                  {effortSummary.reconciliation.balanced ? 'balanced' : 'adjusted'}).{' '}
+                  {effortSummary.reconciliation.roundingNote}
+                </p>
+              )}
+            </div>
           </CardBody>
         </Card>
       </section>
@@ -223,6 +267,7 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
                     <th className="py-2 pr-4 font-medium">Task</th>
+                    <th className="py-2 pr-4 font-medium">Scope</th>
                     <th className="py-2 pr-4 text-right font-medium">Estimated effort</th>
                     <th className="py-2 pr-4 font-medium">Range</th>
                     <th className="py-2 pr-4 font-medium">Complexity</th>
@@ -232,6 +277,7 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
                 <tbody className="divide-y divide-slate-100">
                   {taskEstimates.map((task) => {
                     const isOpen = expandedTaskIds.has(task.id);
+                    const scopeBadge = getScopeBadge(task.scopeClassification);
                     return (
                       <Fragment key={task.id}>
                         <tr className="align-top hover:bg-slate-50/70">
@@ -259,6 +305,9 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
                               </span>
                             </button>
                           </td>
+                          <td className="py-3 pr-4 whitespace-nowrap">
+                            <Badge tone={scopeBadge.tone}>{scopeBadge.label}</Badge>
+                          </td>
                           <td className="py-3 pr-4 text-right font-mono font-medium whitespace-nowrap text-slate-900">
                             {task.estimatedHours} hrs
                           </td>
@@ -278,8 +327,14 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
                         </tr>
                         {isOpen && (
                           <tr className="bg-slate-50/60">
-                            <td colSpan={5} className="space-y-2 px-6 py-3 text-xs text-slate-700">
+                            <td colSpan={6} className="space-y-2 px-6 py-3 text-xs text-slate-700">
                               <p className="leading-5">{task.description}</p>
+                              {task.scopeNote && (
+                                <p className="text-[11px] text-slate-600">
+                                  <span className="font-medium text-slate-700">Scope note:</span>{' '}
+                                  {task.scopeNote}
+                                </p>
+                              )}
                               <div className="flex flex-wrap gap-4">
                                 <RefTags ids={task.relatedRequirementIds} label="Requirements" />
                                 <RefTags ids={task.relatedDeliverableIds} label="Deliverables" />
@@ -390,10 +445,22 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
                       {formatDuration(sc.duration, sc.unit)}
                     </span>
                   </div>
+                  {sc.assumedAvailability && (
+                    <p className="text-slate-600">
+                      <span className="font-medium text-slate-700">Availability:</span>{' '}
+                      {sc.assumedAvailability}
+                    </p>
+                  )}
                   <p className="text-slate-600">
                     <span className="font-medium text-slate-700">Parallel work:</span>{' '}
                     {sc.parallelizationOpportunities}
                   </p>
+                  {sc.sequentialTasks && (
+                    <p className="text-slate-600">
+                      <span className="font-medium text-slate-700">Sequential work:</span>{' '}
+                      {sc.sequentialTasks}
+                    </p>
+                  )}
                   <p className="text-slate-600">
                     <span className="font-medium text-slate-700">Overhead:</span>{' '}
                     {sc.coordinationOverhead}

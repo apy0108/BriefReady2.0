@@ -1,7 +1,7 @@
 /**
  * Pure deterministic calculation helpers for Phase 8 timeline and effort estimation.
  * Separates mathematical aggregation from Gemini generation to avoid false precision
- * and guarantee internally consistent ranges and totals.
+ * and guarantee internally consistent ranges, scope totals, stage rollups, and reconciliation.
  */
 
 export const WORKING_HOURS_PER_DAY = 8;
@@ -37,8 +37,62 @@ export function durationToWorkingDays(duration, unit) {
 }
 
 /**
- * Deterministically derives task PERT effort, aggregate person-hours/days,
- * stage rollups, and validated scenario ordering without mutating input objects.
+ * Ensures every task is allocated to exactly one stage so stage totals reconcile
+ * deterministically with task totals (no omitted tasks, no double counting).
+ */
+function reconcileStageAllocations(tasks, rawStages) {
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const assignedTaskIds = new Set();
+  const duplicateTaskIds = [];
+
+  const stages = rawStages.map((stage) => {
+    const uniqueIds = [];
+    for (const rawId of stage.taskIds) {
+      if (!taskById.has(rawId)) continue;
+      if (assignedTaskIds.has(rawId)) {
+        duplicateTaskIds.push(rawId);
+        continue;
+      }
+      assignedTaskIds.add(rawId);
+      uniqueIds.push(rawId);
+    }
+    const effortHours = roundToOne(
+      uniqueIds.reduce((sum, id) => sum + (taskById.get(id)?.estimatedHours || 0), 0)
+    );
+    return {
+      ...stage,
+      taskIds: uniqueIds,
+      effortHours,
+    };
+  });
+
+  const unallocatedIds = tasks.filter((t) => !assignedTaskIds.has(t.id)).map((t) => t.id);
+  if (unallocatedIds.length > 0) {
+    const effortHours = roundToOne(
+      unallocatedIds.reduce((sum, id) => sum + (taskById.get(id)?.estimatedHours || 0), 0)
+    );
+    stages.push({
+      stageName: 'Additional Allocated Work',
+      duration: roundToOne(Math.max(0.5, effortHours / WORKING_HOURS_PER_DAY)),
+      unit: 'days',
+      effortHours,
+      taskIds: unallocatedIds,
+      dependencies: [],
+      explanation:
+        'Tasks not explicitly grouped by the model were assigned here to ensure totals reconcile without omission.',
+    });
+  }
+
+  return {
+    stages,
+    duplicateTaskIds,
+    unallocatedTaskIds: unallocatedIds,
+  };
+}
+
+/**
+ * Deterministically derives task PERT effort, confirmed/conditional/optional scope totals,
+ * deduplicated stage rollups, effort-vs-duration reconciliation, and scenario ordering.
  */
 export function calculateTimelineMetrics(validated) {
   const tasks = validated.taskEstimates.map((task) => {
@@ -50,27 +104,50 @@ export function calculateTimelineMetrics(validated) {
     };
   });
 
-  const taskById = new Map(tasks.map((t) => [t.id, t]));
+  let confirmedOnlyHours = 0;
+  let directlyImpliedHours = 0;
+  let conditionalEffortHours = 0;
+  let optionalEffortHours = 0;
 
+  for (const task of tasks) {
+    if (task.scopeClassification === 'Confirmed') {
+      confirmedOnlyHours += task.estimatedHours;
+    } else if (task.scopeClassification === 'Directly implied') {
+      directlyImpliedHours += task.estimatedHours;
+    } else if (task.scopeClassification === 'Conditional') {
+      conditionalEffortHours += task.estimatedHours;
+    } else if (task.scopeClassification === 'Optional recommendation') {
+      optionalEffortHours += task.estimatedHours;
+    } else {
+      confirmedOnlyHours += task.estimatedHours;
+    }
+  }
+
+  confirmedOnlyHours = roundToOne(confirmedOnlyHours);
+  directlyImpliedHours = roundToOne(directlyImpliedHours);
+  const confirmedScopeHours = roundToOne(confirmedOnlyHours + directlyImpliedHours);
+  conditionalEffortHours = roundToOne(conditionalEffortHours);
+  optionalEffortHours = roundToOne(optionalEffortHours);
+  const totalWithConditionalHours = roundToOne(confirmedScopeHours + conditionalEffortHours);
   const totalPersonHours = roundToOne(tasks.reduce((sum, task) => sum + task.estimatedHours, 0));
   const totalMinimumHours = roundToOne(tasks.reduce((sum, task) => sum + task.minimumHours, 0));
   const totalMaximumHours = roundToOne(tasks.reduce((sum, task) => sum + task.maximumHours, 0));
+
   const hoursPerDay = validated.effortSummary?.workingHoursPerDay || WORKING_HOURS_PER_DAY;
   const daysPerWeek = validated.effortSummary?.workingDaysPerWeek || WORKING_DAYS_PER_WEEK;
+  const developerHoursPerWeek = hoursPerDay * daysPerWeek;
   const totalPersonDays = roundToOne(totalPersonHours / hoursPerDay);
 
-  // Compute deterministic effort rollup for each stage from its linked taskIds.
-  const stageEstimates = validated.stageEstimates.map((stage) => {
-    const linkedHours = stage.taskIds.reduce((sum, id) => {
-      const task = taskById.get(id);
-      return sum + (task ? task.estimatedHours : 0);
-    }, 0);
-    const effortHours = stage.taskIds.length > 0 ? roundToOne(linkedHours) : stage.effortHours;
-    return {
-      ...stage,
-      effortHours,
-    };
-  });
+  const {
+    stages: stageEstimates,
+    duplicateTaskIds,
+    unallocatedTaskIds,
+  } = reconcileStageAllocations(tasks, validated.stageEstimates);
+
+  const stageEffortSum = roundToOne(
+    stageEstimates.reduce((sum, stage) => sum + stage.effortHours, 0)
+  );
+  const roundingDifferenceHours = roundToOne(stageEffortSum - totalPersonHours);
 
   // Ensure overall scenario durations remain monotonically ordered in working days.
   const bestDays = durationToWorkingDays(
@@ -104,6 +181,19 @@ export function calculateTimelineMetrics(validated) {
     );
   }
 
+  const finalExpectedDays = durationToWorkingDays(
+    overallEstimate.expected.duration,
+    overallEstimate.expected.unit
+  );
+  const directEffortWeeks = roundToOne(totalPersonHours / developerHoursPerWeek);
+  const expectedCalendarWeeks = roundToOne(finalExpectedDays / daysPerWeek);
+  const scheduleBufferWeeks = roundToOne(Math.max(0, expectedCalendarWeeks - directEffortWeeks));
+
+  const reconciliationExplanation =
+    scheduleBufferWeeks > 0.1
+      ? `${totalPersonHours} person-hours at ${developerHoursPerWeek} hrs/week equals ~${directEffortWeeks} weeks of direct hands-on effort. The ${expectedCalendarWeeks}-week calendar estimate includes ~${scheduleBufferWeeks} weeks for sequential task dependencies, client decision/feedback turnaround, external waiting periods, and integration buffer.`
+      : `${totalPersonHours} person-hours at ${developerHoursPerWeek} hrs/week equals ~${directEffortWeeks} weeks of direct effort, closely aligned with the ${expectedCalendarWeeks}-week calendar estimate.`;
+
   return {
     ...validated,
     overallEstimate,
@@ -114,11 +204,37 @@ export function calculateTimelineMetrics(validated) {
       totalPersonDays,
       workingHoursPerDay: hoursPerDay,
       workingDaysPerWeek: daysPerWeek,
+      scopeBreakdown: {
+        confirmedOnlyHours,
+        directlyImpliedHours,
+        confirmedScopeHours,
+        conditionalEffortHours,
+        optionalEffortHours,
+        totalWithConditionalHours,
+      },
+      reconciliation: {
+        developerHoursPerWeek,
+        directEffortWeeks,
+        expectedCalendarWeeks,
+        scheduleBufferWeeks,
+        taskEffortSum: totalPersonHours,
+        stageEffortSum,
+        roundingDifferenceHours,
+        balanced: Math.abs(roundingDifferenceHours) <= 0.5,
+        duplicateTasksDeduplicated: duplicateTaskIds.length,
+        unallocatedTasksReassigned: unallocatedTaskIds.length,
+        explanation: reconciliationExplanation,
+        roundingNote:
+          'Task PERT hours and stage subtotals are rounded to 1 decimal place (0.1 hr). Small differences (≤0.5 hr) reflect rounding only.',
+      },
     },
     taskEstimates: tasks,
     stageEstimates,
     summary: {
       taskCount: tasks.length,
+      conditionalTaskCount: tasks.filter((t) => t.scopeClassification === 'Conditional').length,
+      optionalTaskCount: tasks.filter((t) => t.scopeClassification === 'Optional recommendation')
+        .length,
       stageCount: stageEstimates.length,
       dependencyCount: validated.dependencies.length,
       pendingDependencyCount: validated.dependencies.filter(

@@ -87,6 +87,8 @@ const VALID_TIMELINE = {
       dependencyIds: [],
       complexity: 'Moderate',
       confidence: 'Medium',
+      scopeClassification: 'Confirmed',
+      scopeNote: 'Directly tied to FR-001.',
     },
     {
       id: 'TASK-002',
@@ -101,6 +103,8 @@ const VALID_TIMELINE = {
       dependencyIds: ['TASK-001'],
       complexity: 'Low',
       confidence: 'Medium',
+      scopeClassification: 'Conditional',
+      scopeNote: 'Includes optional hosted payment verification pending provider selection.',
     },
   ],
   stageEstimates: [
@@ -140,7 +144,9 @@ const VALID_TIMELINE = {
       label: '1 Developer',
       duration: 3,
       unit: 'weeks',
+      assumedAvailability: '40 hrs/week',
       parallelizationOpportunities: 'Minimal overlap within a single stream.',
+      sequentialTasks: 'Database setup precedes UI and testing.',
       coordinationOverhead: 'None.',
       blockingDependencies: 'Payment decision blocks checkout testing.',
     },
@@ -149,7 +155,9 @@ const VALID_TIMELINE = {
       label: '2 Developers',
       duration: 2,
       unit: 'weeks',
+      assumedAvailability: '40 hrs/week per developer',
       parallelizationOpportunities: 'Frontend UI and backend setup run concurrently.',
+      sequentialTasks: 'Integration testing follows implementation.',
       coordinationOverhead: 'Daily sync and PR review.',
       blockingDependencies: 'Sequential testing still follows implementation.',
     },
@@ -197,10 +205,33 @@ describe('timelineCalculator', () => {
     assert.equal(metrics.effortSummary.totalMinimumHours, 26);
     assert.equal(metrics.effortSummary.totalMaximumHours, 64);
     assert.equal(metrics.effortSummary.totalPersonDays, 5);
+    assert.equal(metrics.effortSummary.scopeBreakdown.confirmedScopeHours, 25.3);
+    assert.equal(metrics.effortSummary.scopeBreakdown.conditionalEffortHours, 15);
+    assert.equal(metrics.effortSummary.scopeBreakdown.totalWithConditionalHours, 40.3);
+    assert.equal(metrics.effortSummary.reconciliation.balanced, true);
+    assert.equal(metrics.effortSummary.reconciliation.directEffortWeeks, 1);
+    assert.equal(metrics.effortSummary.reconciliation.expectedCalendarWeeks, 3);
+    assert.equal(metrics.effortSummary.reconciliation.scheduleBufferWeeks, 2);
     assert.equal(metrics.stageEstimates[0].effortHours, 25.3);
     assert.equal(metrics.stageEstimates[1].effortHours, 15);
     assert.equal(metrics.summary.taskCount, 2);
+    assert.equal(metrics.summary.conditionalTaskCount, 1);
     assert.equal(metrics.summary.pendingDependencyCount, 1);
+
+    // Verify duplicate stage allocations are deduplicated and unallocated tasks are reassigned.
+    const dupStage = structuredClone(VALID_TIMELINE);
+    dupStage.stageEstimates[0].taskIds = ['TASK-001', 'TASK-002'];
+    dupStage.stageEstimates[1].taskIds = ['TASK-002'];
+    const dupMetrics = calculateTimelineMetrics(
+      validateTimelineOutput(dupStage, {
+        knownRequirementIds: new Set(['FR-001']),
+        knownDeliverableIds: new Set(['DEL-001']),
+        knownPhase6DepIds: new Set(['DEP-001']),
+      })
+    );
+    assert.equal(dupMetrics.effortSummary.reconciliation.duplicateTasksDeduplicated, 1);
+    assert.equal(dupMetrics.effortSummary.reconciliation.balanced, true);
+    assert.equal(dupMetrics.effortSummary.reconciliation.stageEffortSum, 40.3);
   });
 
   it('normalizes inverted overall scenario ordering monotonically', () => {
@@ -288,6 +319,10 @@ describe('validateTimelineRequest & validateTimelineOutput', () => {
     const badUnit = structuredClone(VALID_TIMELINE);
     badUnit.overallEstimate.expected.unit = 'months';
     assert.throws(() => validateTimelineOutput(badUnit, opts), { code: 'AI_INVALID_RESPONSE' });
+
+    const badScope = structuredClone(VALID_TIMELINE);
+    badScope.taskEstimates[0].scopeClassification = 'Assumed';
+    assert.throws(() => validateTimelineOutput(badScope, opts), { code: 'AI_INVALID_RESPONSE' });
   });
 });
 

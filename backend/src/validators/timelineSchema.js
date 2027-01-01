@@ -5,6 +5,12 @@ import { validateClassifyRequest } from './classificationSchema.js';
 export const DURATION_UNITS = Object.freeze(['hours', 'days', 'weeks']);
 export const COMPLEXITY_LEVELS = Object.freeze(['Low', 'Moderate', 'High']);
 export const CONFIDENCE_LEVELS = Object.freeze(['High', 'Medium', 'Low']);
+export const TASK_SCOPE_CLASSIFICATIONS = Object.freeze([
+  'Confirmed',
+  'Directly implied',
+  'Conditional',
+  'Optional recommendation',
+]);
 export const DEPENDENCY_STATUSES = Object.freeze([
   'Confirmed',
   'Pending decision',
@@ -16,6 +22,7 @@ export const SCHEDULE_IMPACT_LEVELS = Object.freeze(['High', 'Medium', 'Low']);
 const UNIT_SET = new Set(DURATION_UNITS);
 const COMPLEXITY_SET = new Set(COMPLEXITY_LEVELS);
 const CONFIDENCE_SET = new Set(CONFIDENCE_LEVELS);
+const TASK_SCOPE_SET = new Set(TASK_SCOPE_CLASSIFICATIONS);
 const DEP_STATUS_SET = new Set(DEPENDENCY_STATUSES);
 const IMPACT_SET = new Set(SCHEDULE_IMPACT_LEVELS);
 
@@ -97,6 +104,8 @@ export const TIMELINE_RESPONSE_SCHEMA = Object.freeze({
           'dependencyIds',
           'complexity',
           'confidence',
+          'scopeClassification',
+          'scopeNote',
         ],
         properties: {
           id: { type: 'string' },
@@ -117,6 +126,17 @@ export const TIMELINE_RESPONSE_SCHEMA = Object.freeze({
           dependencyIds: { type: 'array', items: { type: 'string' } },
           complexity: { type: 'string', enum: [...COMPLEXITY_LEVELS] },
           confidence: { type: 'string', enum: [...CONFIDENCE_LEVELS] },
+          scopeClassification: {
+            type: 'string',
+            enum: [...TASK_SCOPE_CLASSIFICATIONS],
+            description:
+              'Confirmed = explicitly requested; Directly implied = strictly needed to deliver confirmed request; Conditional = awaiting client approval; Optional recommendation = suggested add-on.',
+          },
+          scopeNote: {
+            type: 'string',
+            description:
+              'Brief supporting requirement/assumption basis or how inclusion affects the estimate (empty string if obvious).',
+          },
         },
       },
     },
@@ -180,7 +200,9 @@ export const TIMELINE_RESPONSE_SCHEMA = Object.freeze({
           'label',
           'duration',
           'unit',
+          'assumedAvailability',
           'parallelizationOpportunities',
+          'sequentialTasks',
           'coordinationOverhead',
           'blockingDependencies',
         ],
@@ -189,7 +211,9 @@ export const TIMELINE_RESPONSE_SCHEMA = Object.freeze({
           label: { type: 'string' },
           duration: { type: 'number' },
           unit: { type: 'string', enum: [...DURATION_UNITS] },
+          assumedAvailability: { type: 'string' },
           parallelizationOpportunities: { type: 'string' },
+          sequentialTasks: { type: 'string' },
           coordinationOverhead: { type: 'string' },
           blockingDependencies: { type: 'string' },
         },
@@ -515,6 +539,14 @@ export function validateTimelineOutput(
         errors.push(`taskEstimates.${id}: invalid complexity "${task.complexity}".`);
       if (!CONFIDENCE_SET.has(task.confidence))
         errors.push(`taskEstimates.${id}: invalid confidence "${task.confidence}".`);
+      if (!TASK_SCOPE_SET.has(task.scopeClassification)) {
+        errors.push(
+          `taskEstimates.${id}: invalid scopeClassification "${task.scopeClassification}".`
+        );
+      }
+      if (typeof task.scopeNote !== 'string' || task.scopeNote.trim().length > 260) {
+        errors.push(`taskEstimates.${id}: invalid scopeNote.`);
+      }
 
       return {
         id,
@@ -541,6 +573,8 @@ export function validateTimelineOutput(
         dependencyIds: Array.isArray(task.dependencyIds) ? task.dependencyIds : [],
         complexity: task.complexity,
         confidence: task.confidence,
+        scopeClassification: task.scopeClassification,
+        scopeNote: String(task.scopeNote || '').trim(),
       };
     })
     .filter(Boolean);
@@ -659,8 +693,12 @@ export function validateTimelineOutput(
       if (!isNonEmptyString(sc.label, 80)) errors.push('teamScenarios: invalid label.');
       if (!isPositiveNumber(sc.duration, 1000)) errors.push('teamScenarios: invalid duration.');
       if (!UNIT_SET.has(sc.unit)) errors.push('teamScenarios: invalid unit.');
+      if (!isNonEmptyString(sc.assumedAvailability, 140))
+        errors.push('teamScenarios: invalid assumedAvailability.');
       if (!isNonEmptyString(sc.parallelizationOpportunities, 300))
         errors.push('teamScenarios: invalid parallelizationOpportunities.');
+      if (!isNonEmptyString(sc.sequentialTasks, 280))
+        errors.push('teamScenarios: invalid sequentialTasks.');
       if (!isNonEmptyString(sc.coordinationOverhead, 260))
         errors.push('teamScenarios: invalid coordinationOverhead.');
       if (!isNonEmptyString(sc.blockingDependencies, 260))
@@ -671,7 +709,9 @@ export function validateTimelineOutput(
         label: String(sc.label || '').trim(),
         duration: Number(sc.duration),
         unit: sc.unit,
+        assumedAvailability: String(sc.assumedAvailability || '').trim(),
         parallelizationOpportunities: String(sc.parallelizationOpportunities || '').trim(),
+        sequentialTasks: String(sc.sequentialTasks || '').trim(),
         coordinationOverhead: String(sc.coordinationOverhead || '').trim(),
         blockingDependencies: String(sc.blockingDependencies || '').trim(),
       };
