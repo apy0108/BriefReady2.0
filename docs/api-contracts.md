@@ -369,6 +369,41 @@ Recommends suitable technologies and 1–3 coherent stack options with **Standar
 - Maintenance & ecosystem: `10%`
 - Operational simplicity: `10%`
 
+### `POST /api/estimate-timeline` (Phase 8)
+
+Generates realistic duration estimates (best-case, expected, conservative), PERT-calculated task-level and aggregate person-hours/person-days, stage estimates, schedule dependencies, non-linear team scenarios, assumptions, schedule concerns, and confidence.
+
+**Request body:** `{ projectName?, projectDescription, classification?, requirements?, ambiguityAnalysis?, scopeAnalysis?, technologyAnalysis? }`
+
+**Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "timelineAnalysis": {
+      "projectSummary": { "projectName": "", "recommendedStack": "", "estimationBasis": "", "calendarTimeNote": "" },
+      "overallEstimate": { "bestCase": {}, "expected": {}, "conservative": {} },
+      "effortSummary": { "totalPersonHours": 0, "totalMinimumHours": 0, "totalMaximumHours": 0, "totalPersonDays": 0, "workingHoursPerDay": 8, "workingDaysPerWeek": 5 },
+      "taskEstimates": [],
+      "stageEstimates": [],
+      "dependencies": [],
+      "teamScenarios": [],
+      "assumptions": [],
+      "scheduleConcerns": [],
+      "confidence": { "level": "Medium", "explanation": "" },
+      "summary": {}
+    }
+  },
+  "meta": { "requestId": "...", "durationMs": 0, "model": "gemini-3.5-flash-lite", "providerLatencyMs": 0 }
+}
+```
+
+**Validation & calculation rules:**
+- Task IDs (`TASK-*`), schedule dependency IDs (`SCHDEP-*`), and assumption IDs (`ASM-*`) must be unique.
+- All cross-phase references (`relatedRequirementIds`, `relatedDeliverableIds`, `relatedPhase6DependencyId`, `dependencyIds`, `stageEstimates[].taskIds`) are validated strictly; self-cycles are rejected.
+- `minimumHours <= estimatedHours <= maximumHours` must hold; backend applies PERT `(O + 4M + P) / 6`, computes aggregate totals/stage rollups, and enforces monotonic scenario ordering.
+
 ## Guidelines for Future Endpoints
 
 1. Parse JSON request bodies via `readJsonWithLimit(request, config.maxRequestBodyBytes)`.

@@ -12,6 +12,7 @@ import {
   analyzeRequirements,
   analyzeScope,
   classifyProject,
+  estimateTimeline,
   formatAnalysisError,
   recommendTechnology,
 } from '../../../services/analysisApiBoundary.js';
@@ -55,6 +56,7 @@ function loadPersistedWorkspace() {
       ambiguityResult: parsed.ambiguityResult || null,
       scopeResult: parsed.scopeResult || null,
       technologyResult: parsed.technologyResult || null,
+      timelineResult: parsed.timelineResult || null,
       stageStates: restoredStages,
     };
   } catch {
@@ -98,6 +100,7 @@ export function ClassificationProvider({ children }) {
   const [ambiguityResult, setAmbiguityResult] = useState(() => initial?.ambiguityResult || null);
   const [scopeResult, setScopeResult] = useState(() => initial?.scopeResult || null);
   const [technologyResult, setTechnologyResult] = useState(() => initial?.technologyResult || null);
+  const [timelineResult, setTimelineResult] = useState(() => initial?.timelineResult || null);
   const [stageStates, setStageStates] = useState(
     () => initial?.stageStates || createEmptyStageStates()
   );
@@ -114,6 +117,7 @@ export function ClassificationProvider({ children }) {
     ambiguityResult: initial?.ambiguityResult || null,
     scopeResult: initial?.scopeResult || null,
     technologyResult: initial?.technologyResult || null,
+    timelineResult: initial?.timelineResult || null,
     stageStates: initial?.stageStates || createEmptyStageStates(),
   });
 
@@ -128,6 +132,7 @@ export function ClassificationProvider({ children }) {
       ambiguityResult,
       scopeResult,
       technologyResult,
+      timelineResult,
       stageStates,
     };
   }, [
@@ -136,6 +141,7 @@ export function ClassificationProvider({ children }) {
     ambiguityResult,
     scopeResult,
     technologyResult,
+    timelineResult,
     stageStates,
   ]);
 
@@ -145,7 +151,8 @@ export function ClassificationProvider({ children }) {
       !requirementsResult &&
       !ambiguityResult &&
       !scopeResult &&
-      !technologyResult
+      !technologyResult &&
+      !timelineResult
     ) {
       clearPersistedWorkspace();
       return;
@@ -156,6 +163,7 @@ export function ClassificationProvider({ children }) {
       ambiguityResult,
       scopeResult,
       technologyResult,
+      timelineResult,
       stageStates,
     });
   }, [
@@ -164,6 +172,7 @@ export function ClassificationProvider({ children }) {
     ambiguityResult,
     scopeResult,
     technologyResult,
+    timelineResult,
     stageStates,
   ]);
 
@@ -227,10 +236,12 @@ export function ClassificationProvider({ children }) {
       setAmbiguityResult(null);
       setScopeResult(null);
       setTechnologyResult(null);
+      setTimelineResult(null);
       snapshotRef.current.requirementsResult = null;
       snapshotRef.current.ambiguityResult = null;
       snapshotRef.current.scopeResult = null;
       snapshotRef.current.technologyResult = null;
+      snapshotRef.current.timelineResult = null;
 
       const fresh = createEmptyStageStates();
       fresh.classification = { status: 'completed', error: null, updatedAt: now };
@@ -253,6 +264,7 @@ export function ClassificationProvider({ children }) {
       ambiguityResult: null,
       scopeResult: null,
       technologyResult: null,
+      timelineResult: null,
       stageStates: createEmptyStageStates(),
     };
     setSessionResult(null);
@@ -260,6 +272,7 @@ export function ClassificationProvider({ children }) {
     setAmbiguityResult(null);
     setScopeResult(null);
     setTechnologyResult(null);
+    setTimelineResult(null);
     setStageStates(createEmptyStageStates());
     setWorkflowState({ running: false, activeStage: null, failedStage: null });
     clearPersistedWorkspace();
@@ -337,7 +350,7 @@ export function ClassificationProvider({ children }) {
   }, [markDownstreamStale, updateStageState]);
 
   const saveTechnologyResult = useCallback(
-    ({ technologyAnalysis, projectName }) => {
+    ({ technologyAnalysis, projectName }, { markStale = true } = {}) => {
       const now = new Date().toISOString();
       const entry = {
         technologyAnalysis,
@@ -347,14 +360,39 @@ export function ClassificationProvider({ children }) {
       snapshotRef.current.technologyResult = entry;
       setTechnologyResult(entry);
       updateStageState('technology', { status: 'completed', error: null, updatedAt: now });
+      if (markStale) {
+        markDownstreamStale('technology');
+      }
     },
-    [updateStageState]
+    [markDownstreamStale, updateStageState]
   );
 
   const clearTechnologyResult = useCallback(() => {
     snapshotRef.current.technologyResult = null;
     setTechnologyResult(null);
     updateStageState('technology', { status: 'idle', error: null, updatedAt: null });
+    markDownstreamStale('technology');
+  }, [markDownstreamStale, updateStageState]);
+
+  const saveTimelineResult = useCallback(
+    ({ timelineAnalysis, projectName }) => {
+      const now = new Date().toISOString();
+      const entry = {
+        timelineAnalysis,
+        projectName: typeof projectName === 'string' ? projectName.trim() : '',
+        createdAt: now,
+      };
+      snapshotRef.current.timelineResult = entry;
+      setTimelineResult(entry);
+      updateStageState('timeline', { status: 'completed', error: null, updatedAt: now });
+    },
+    [updateStageState]
+  );
+
+  const clearTimelineResult = useCallback(() => {
+    snapshotRef.current.timelineResult = null;
+    setTimelineResult(null);
+    updateStageState('timeline', { status: 'idle', error: null, updatedAt: null });
   }, [updateStageState]);
 
   /**
@@ -388,6 +426,7 @@ export function ClassificationProvider({ children }) {
         ambiguities: snap.ambiguityResult?.ambiguityAnalysis,
         scope: snap.scopeResult?.scopeAnalysis,
         technology: snap.technologyResult?.technologyAnalysis,
+        timeline: snap.timelineResult?.timelineAnalysis,
       };
       const existingStatus = snap.stageStates[stageKey]?.status;
 
@@ -522,8 +561,33 @@ export function ClassificationProvider({ children }) {
           if (!response.data?.technologyAnalysis) {
             throw { code: 'AI_INVALID_RESPONSE' };
           }
-          saveTechnologyResult({
-            technologyAnalysis: response.data.technologyAnalysis,
+          saveTechnologyResult(
+            {
+              technologyAnalysis: response.data.technologyAnalysis,
+              projectName,
+            },
+            { markStale: markDownstreamOnSuccess }
+          );
+          return { ok: true };
+        }
+
+        if (stageKey === 'timeline') {
+          const response = await estimateTimeline({
+            projectName,
+            projectDescription,
+            classification: snap.sessionResult?.classification || null,
+            requirements: snap.requirementsResult?.requirements || null,
+            ambiguityAnalysis: snap.ambiguityResult?.ambiguityAnalysis || null,
+            scopeAnalysis: snap.scopeResult?.scopeAnalysis || null,
+            technologyAnalysis: snap.technologyResult?.technologyAnalysis || null,
+            signal: effectiveSignal,
+          });
+          if (runId !== null && runIdRef.current !== runId) return { ok: false, aborted: true };
+          if (!response.data?.timelineAnalysis) {
+            throw { code: 'AI_INVALID_RESPONSE' };
+          }
+          saveTimelineResult({
+            timelineAnalysis: response.data.timelineAnalysis,
             projectName,
           });
           return { ok: true };
@@ -553,6 +617,7 @@ export function ClassificationProvider({ children }) {
       saveRequirementsResult,
       saveScopeResult,
       saveTechnologyResult,
+      saveTimelineResult,
       updateStageState,
     ]
   );
@@ -603,6 +668,7 @@ export function ClassificationProvider({ children }) {
           ambiguityResult: null,
           scopeResult: null,
           technologyResult: null,
+          timelineResult: null,
           stageStates: createEmptyStageStates(),
         };
         setSessionResult(snapshotRef.current.sessionResult);
@@ -610,6 +676,7 @@ export function ClassificationProvider({ children }) {
         setAmbiguityResult(null);
         setScopeResult(null);
         setTechnologyResult(null);
+        setTimelineResult(null);
         setStageStates(createEmptyStageStates());
       }
 
@@ -674,6 +741,7 @@ export function ClassificationProvider({ children }) {
       ambiguityResult,
       scopeResult,
       technologyResult,
+      timelineResult,
       stageStates,
       workflowState,
       saveClassificationResult,
@@ -686,6 +754,8 @@ export function ClassificationProvider({ children }) {
       clearScopeResult,
       saveTechnologyResult,
       clearTechnologyResult,
+      saveTimelineResult,
+      clearTimelineResult,
       runStage,
       runSequentialWorkflow,
       retryStage,
@@ -697,6 +767,7 @@ export function ClassificationProvider({ children }) {
       ambiguityResult,
       scopeResult,
       technologyResult,
+      timelineResult,
       stageStates,
       workflowState,
       saveClassificationResult,
@@ -709,6 +780,8 @@ export function ClassificationProvider({ children }) {
       clearScopeResult,
       saveTechnologyResult,
       clearTechnologyResult,
+      saveTimelineResult,
+      clearTimelineResult,
       runStage,
       runSequentialWorkflow,
       retryStage,

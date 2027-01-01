@@ -134,7 +134,22 @@ ScopePage -> analysisApiBoundary.recommendTechnology() -> POST /api/recommend-te
 
 Enforces pragmatic, non-overengineered recommendations (no Redis/Elasticsearch/vector DB/microservices/Kubernetes unless genuinely justified). `technicalSuitabilityScore` (`0–100`) is recomputed deterministically server-side from the weighted `scoreBreakdown` so scores remain consistent across all stack options.
 
-## AI Integration Boundary (Phase 8+)
+## Timeline & Effort Estimation (Phase 8)
+
+Reuses the shared `geminiProvider.js`, `flattenRequirements()`, `ClassificationContext.jsx`, and `UnifiedAnalysisWorkspace.jsx`:
+
+```text
+Technology -> analysisApiBoundary.estimateTimeline() -> POST /api/estimate-timeline
+  -> timelineEstimator.js (timelinePrompt.js + geminiProvider.js + timelineSchema.js)
+  + timelineCalculator.js (deterministic PERT, aggregate effort, stage rollups, scenario ordering)
+  -> TimelineReport (/workspace/timeline)
+```
+
+Key design choices:
+- **Deterministic PERT & totals:** Gemini supplies task optimistic/likely/pessimistic ranges; `timelineCalculator.js` applies `(O + 4M + P) / 6`, computes `totalPersonHours` / `totalPersonDays`, rolls up stage effort, and verifies `bestCase ≤ expected ≤ conservative`.
+- **Unified workspace tab 7:** Registered in `analysisSections.js` with `sessionStorage` persistence and sequential execution after Phase 7.
+
+## AI Integration Boundary (Phase 9+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 

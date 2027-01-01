@@ -5,6 +5,7 @@ const REQUIREMENTS_TIMEOUT_MS = 45000;
 const AMBIGUITIES_TIMEOUT_MS = 45000;
 const SCOPE_TIMEOUT_MS = 55000;
 const TECHNOLOGY_TIMEOUT_MS = 65000;
+const TIMELINE_TIMEOUT_MS = 65000;
 
 /**
  * Calls the backend project classification endpoint (`POST /api/classify`).
@@ -163,6 +164,46 @@ export function recommendTechnology({
       ...(requirements ? { requirements } : {}),
       ...(ambiguityAnalysis ? { ambiguityAnalysis } : {}),
       ...(scopeAnalysis ? { scopeAnalysis } : {}),
+    }),
+  });
+}
+
+/**
+ * Calls the backend timeline and effort estimation endpoint (`POST /api/estimate-timeline`).
+ */
+export function estimateTimeline({
+  projectName = '',
+  projectDescription,
+  classification = null,
+  requirements = null,
+  ambiguityAnalysis = null,
+  scopeAnalysis = null,
+  technologyAnalysis = null,
+  signal,
+}) {
+  return apiRequest('/api/estimate-timeline', {
+    method: 'POST',
+    timeoutMs: TIMELINE_TIMEOUT_MS,
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      projectName: projectName.trim(),
+      projectDescription: projectDescription.trim(),
+      ...(classification
+        ? {
+            classification: {
+              primaryCategory: classification.primaryCategory,
+              projectType: classification.projectType,
+              platform: classification.platform,
+            },
+          }
+        : {}),
+      ...(requirements ? { requirements } : {}),
+      ...(ambiguityAnalysis ? { ambiguityAnalysis } : {}),
+      ...(scopeAnalysis ? { scopeAnalysis } : {}),
+      ...(technologyAnalysis ? { technologyAnalysis } : {}),
     }),
   });
 }

@@ -22,6 +22,7 @@ import { ClassificationResult } from './ClassificationResult.jsx';
 import { RequirementsReport } from './RequirementsReport.jsx';
 import { ScopeReport } from './ScopeReport.jsx';
 import { TechnologyReport } from './TechnologyReport.jsx';
+import { TimelineReport } from './TimelineReport.jsx';
 
 /**
  * Single continuous analysis workspace:
@@ -38,6 +39,7 @@ export function UnifiedAnalysisWorkspace() {
     ambiguityResult,
     scopeResult,
     technologyResult,
+    timelineResult,
     stageStates,
     workflowState,
     runStage,
@@ -54,6 +56,7 @@ export function UnifiedAnalysisWorkspace() {
       ambiguities: Boolean(ambiguityResult?.ambiguityAnalysis),
       scope: Boolean(scopeResult?.scopeAnalysis),
       technology: Boolean(technologyResult?.technologyAnalysis),
+      timeline: Boolean(timelineResult?.timelineAnalysis),
     }),
     [
       ambiguityResult?.ambiguityAnalysis,
@@ -61,6 +64,7 @@ export function UnifiedAnalysisWorkspace() {
       scopeResult?.scopeAnalysis,
       sessionResult?.classification,
       technologyResult?.technologyAnalysis,
+      timelineResult?.timelineAnalysis,
     ]
   );
 
@@ -291,6 +295,14 @@ export function UnifiedAnalysisWorkspace() {
         <TechnologyReport
           technologyAnalysis={technologyResult.technologyAnalysis}
           projectName={sessionResult?.projectName || technologyResult.projectName}
+          embedded
+        />
+      );
+    } else if (activeSection.viewMode === 'timeline') {
+      reportNode = (
+        <TimelineReport
+          timelineAnalysis={timelineResult.timelineAnalysis}
+          projectName={sessionResult?.projectName || timelineResult.projectName}
           embedded
         />
       );

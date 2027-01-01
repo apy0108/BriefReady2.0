@@ -1,8 +1,10 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Card, CardBody, CardHeader } from '../../../components/ui/Card.jsx';
 import { CollapsibleSection } from '../../../components/ui/CollapsibleSection.jsx';
+import { useClassificationSession } from '../context/ClassificationContext.jsx';
 
 const COMPONENT_LABELS = [
   ['frontend', 'Frontend'],
@@ -188,7 +190,23 @@ function ScoreBreakdownTable({ stackOptions, summaryWeights }) {
 }
 
 export function TechnologyReport({ technologyAnalysis, projectName, embedded = false }) {
+  const navigate = useNavigate();
+  const { runStage, stageStates } = useClassificationSession();
+  const [standaloneRunning, setStandaloneRunning] = useState(false);
+
   if (!technologyAnalysis) return null;
+
+  const isEstimating = standaloneRunning || stageStates?.timeline?.status === 'in_progress';
+  const handleContinueToTimeline = async () => {
+    if (isEstimating) return;
+    setStandaloneRunning(true);
+    try {
+      const res = await runStage('timeline', { force: true });
+      if (res.ok) navigate('/workspace/timeline');
+    } finally {
+      setStandaloneRunning(false);
+    }
+  };
 
   const {
     stackOptions = [],
@@ -479,9 +497,13 @@ export function TechnologyReport({ technologyAnalysis, projectName, embedded = f
           </Link>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <Badge tone="planned">Coming in Phase 8</Badge>
-            <Button type="button" variant="primary" disabled aria-disabled="true">
-              Continue to Timeline and Effort Estimation
+            <Button
+              type="button"
+              variant="primary"
+              disabled={isEstimating}
+              onClick={handleContinueToTimeline}
+            >
+              {isEstimating ? 'Estimating…' : 'Continue to Timeline and Effort Estimation'}
             </Button>
           </div>
         </footer>

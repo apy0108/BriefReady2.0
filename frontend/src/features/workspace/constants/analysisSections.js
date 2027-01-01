@@ -9,6 +9,7 @@ export const WORKFLOW_STAGES = Object.freeze([
   'ambiguities',
   'scope',
   'technology',
+  'timeline',
 ]);
 
 export const STAGE_LABELS = Object.freeze({
@@ -17,6 +18,7 @@ export const STAGE_LABELS = Object.freeze({
   ambiguities: 'Ambiguity Analysis',
   scope: 'Project Scope & Deliverables',
   technology: 'Technology Recommendations',
+  timeline: 'Timeline & Effort Estimation',
 });
 
 export const STAGE_DEPENDENCIES = Object.freeze({
@@ -25,6 +27,7 @@ export const STAGE_DEPENDENCIES = Object.freeze({
   ambiguities: ['requirements'],
   scope: ['requirements', 'ambiguities'],
   technology: ['requirements', 'scope'],
+  timeline: ['scope', 'technology'],
 });
 
 export const ANALYSIS_SECTIONS = Object.freeze([
@@ -94,6 +97,17 @@ export const ANALYSIS_SECTIONS = Object.freeze([
     implemented: true,
     viewMode: 'technology',
   },
+  {
+    id: 'timeline',
+    label: 'Timeline & Effort Estimation',
+    shortLabel: 'Timeline & Effort',
+    route: '/workspace/timeline',
+    phase: 8,
+    stageKey: 'timeline',
+    dependsOn: ['scope', 'technology'],
+    implemented: true,
+    viewMode: 'timeline',
+  },
 ]);
 
 /**
@@ -101,15 +115,6 @@ export const ANALYSIS_SECTIONS = Object.freeze([
  * Kept separate from active navigation so unfinished features are never exposed as functional.
  */
 export const FUTURE_ANALYSIS_SECTIONS = Object.freeze([
-  {
-    id: 'timeline',
-    label: 'Timeline & Effort Estimation',
-    route: '/workspace/timeline',
-    phase: 8,
-    stageKey: 'timeline',
-    dependsOn: ['scope', 'technology'],
-    implemented: false,
-  },
   {
     id: 'roadmap',
     label: 'Development Roadmap',

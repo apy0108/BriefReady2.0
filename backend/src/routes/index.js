@@ -2,6 +2,7 @@ import { AppError, ErrorCodes } from '../utils/errors.js';
 import { handleAnalyzeAmbiguities } from './analyzeAmbiguities.js';
 import { handleAnalyzeRequirements } from './analyzeRequirements.js';
 import { handleAnalyzeScope } from './analyzeScope.js';
+import { handleEstimateTimeline } from './analyzeTimeline.js';
 import { handleClassify } from './classify.js';
 import { handleRecommendTechnology } from './compareTechnologyStacks.js';
 import { handleHealthCheck } from './health.js';
@@ -45,6 +46,12 @@ const ROUTES = new Map([
     '/api/recommend-technology',
     {
       POST: handleRecommendTechnology,
+    },
+  ],
+  [
+    '/api/estimate-timeline',
+    {
+      POST: handleEstimateTimeline,
     },
   ],
 ]);

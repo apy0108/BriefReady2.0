@@ -11,8 +11,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | Phase 4 | Requirement Analysis | Complete |
 | Phase 5 | Ambiguity Detection, Missing Information, and Requirement Traceability | Complete |
 | Phase 6 | Project Scope, Deliverables, and Client Questions | Complete |
-| Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Complete (awaiting review) |
-| Phase 8 | Timeline and Effort Estimation | Planned |
+| Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Complete |
+| Phase 8 | Timeline and Effort Estimation | Complete (awaiting review) |
 | Phase 9 | Development Roadmap Generation | Planned |
 | Phase 10 | Risk, Feasibility, Complexity, and Budget Analysis | Planned |
 | Phase 11 | PDF Upload and Document Analysis | Planned |
@@ -76,8 +76,11 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - Lazy-loaded `/workspace/technology` page with disabled **Continue to Timeline and Effort Estimation** (`Coming in Phase 8`).
 - Verified with unit tests and 5 genuine live Gemini test cases (cake shop, educational platform, Android expense tracker, simple portfolio, AI document Q&A).
 
-### Phase 8 — Timeline and Effort Estimation
-- Generate realistic time ranges with assumptions and effort breakdowns.
+### Phase 8 — Timeline and Effort Estimation (Current)
+- Modular `timelineSchema.js`, `timelineCalculator.js`, `timelinePrompt.js`, `timelineEstimator.js`, and `POST /api/estimate-timeline` reusing `geminiProvider.js`.
+- Deterministic PERT effort calculations (`(O + 4M + P) / 6`), aggregate person-hours/person-days, stage rollups, and monotonic `bestCase <= expected <= conservative` scenario validation.
+- Integrated as tab 7 (`/workspace/timeline`) in the unified analysis workspace with expandable task table, stage bars, schedule dependencies, non-linear team scenarios, assumptions, confidence, schedule concerns, and disabled **Continue to Development Roadmap** (`Coming in Phase 9`).
+- Verified with unit tests and 6 genuine live Gemini test scenarios (cake shop, learning platform, Android expense tracker, simple portfolio, AI document assistant, hospital management system).
 
 ### Phase 9 — Development Roadmap
 - Phased delivery milestones mapped to scope and deliverables.
