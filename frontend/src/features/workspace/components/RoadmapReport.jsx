@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Card, CardBody, CardHeader } from '../../../components/ui/Card.jsx';
 import { CollapsibleSection } from '../../../components/ui/CollapsibleSection.jsx';
+import { useClassificationSession } from '../context/ClassificationContext.jsx';
 
 function getPriorityTone(priority) {
   if (priority === 'Critical') return 'error';
@@ -95,12 +96,28 @@ function GanttTimeline({ gantt }) {
 }
 
 export function RoadmapReport({ roadmapAnalysis, projectName, embedded = false }) {
+  const navigate = useNavigate();
+  const { runStage, stageStates } = useClassificationSession();
   const [expandedMsIds, setExpandedMsIds] = useState(() => {
     const first = roadmapAnalysis?.milestones?.[0]?.milestoneId;
     return new Set(first ? [first] : []);
   });
+  const [standaloneRunning, setStandaloneRunning] = useState(false);
 
   if (!roadmapAnalysis) return null;
+
+  const isAnalyzingProject =
+    standaloneRunning || stageStates?.projectAnalysis?.status === 'in_progress';
+  const handleContinueToProjectAnalysis = async () => {
+    if (isAnalyzingProject) return;
+    setStandaloneRunning(true);
+    try {
+      const res = await runStage('projectAnalysis', { force: true });
+      if (res.ok) navigate('/workspace/project-analysis');
+    } finally {
+      setStandaloneRunning(false);
+    }
+  };
 
   const {
     projectSummary = {},
@@ -455,9 +472,13 @@ export function RoadmapReport({ roadmapAnalysis, projectName, embedded = false }
           </Link>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <Badge tone="planned">Coming in Phase 10</Badge>
-            <Button type="button" variant="primary" disabled aria-disabled="true">
-              Continue to Risk &amp; Feasibility Analysis
+            <Button
+              type="button"
+              variant="primary"
+              disabled={isAnalyzingProject}
+              onClick={handleContinueToProjectAnalysis}
+            >
+              {isAnalyzingProject ? 'Analysing…' : 'Continue to Risk & Feasibility Analysis'}
             </Button>
           </div>
         </footer>

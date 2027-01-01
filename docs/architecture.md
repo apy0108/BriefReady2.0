@@ -165,7 +165,23 @@ Key design choices:
 - **Phase 8 preservation:** Maps roadmap tasks to Phase 8 `TASK-*` IDs by reference and preserves `expectedDuration` and `totalPersonHours` without overwriting them.
 - **Unified workspace tab 8:** Registered in `analysisSections.js` with a lightweight CSS relative Gantt timeline (no heavy charting library).
 
-## AI Integration Boundary (Phase 10+)
+## Risk, Feasibility, Complexity & Budget Analysis (Phase 10)
+
+Reuses the shared `geminiProvider.js`, `flattenRequirements()`, `ClassificationContext.jsx`, and `UnifiedAnalysisWorkspace.jsx`:
+
+```text
+Roadmap -> analysisApiBoundary.analyzeProject() -> POST /api/analyze-project
+  -> projectAnalysisService.js (projectAnalysisPrompt.js + geminiProvider.js + projectAnalysisSchema.js)
+  + projectAnalysisCalculator.js (deterministic weighted scores, 5×5 risk matrix, INR/currency budget arithmetic)
+  -> ProjectAnalysisReport (/workspace/project-analysis)
+```
+
+Key design choices:
+- **Deterministic weighted scoring:** Gemini emits independent unweighted `0–100` factor/dimension scores and `1–5` risk likelihood/impact integers; `projectAnalysisCalculator.js` computes weighted complexity (`10` factors totaling `100%`), weighted feasibility (`5` dimensions totaling `100%`), category labels, `likelihood × impact` risk scores (`1–25`), and the `5×5` matrix deterministically.
+- **Grounded INR budget arithmetic:** Defaults to `INR` (`₹`) with configurable `INR`/`USD`/`EUR`/`GBP`, checks role allocation hours against Phase 8 `totalPersonHours`, derives min/conservative dev costs from Phase 8 effort ratios, separates one-time vs recurring infrastructure costs, applies contingency percentage deterministically, and marks assumed rates and indicative pricing explicitly.
+- **Unified workspace tab 9:** Registered in `analysisSections.js` with an accessible `5×5` risk matrix (text labels and scores, never color-only) and cross-phase links back to `/workspace/roadmap`.
+
+## AI Integration Boundary (Phase 11+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 

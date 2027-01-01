@@ -11,6 +11,7 @@ export const WORKFLOW_STAGES = Object.freeze([
   'technology',
   'timeline',
   'roadmap',
+  'projectAnalysis',
 ]);
 
 export const STAGE_LABELS = Object.freeze({
@@ -21,6 +22,7 @@ export const STAGE_LABELS = Object.freeze({
   technology: 'Technology Recommendations',
   timeline: 'Timeline & Effort Estimation',
   roadmap: 'Development Roadmap',
+  projectAnalysis: 'Risk, Feasibility & Budget',
 });
 
 export const STAGE_DEPENDENCIES = Object.freeze({
@@ -31,6 +33,7 @@ export const STAGE_DEPENDENCIES = Object.freeze({
   technology: ['requirements', 'scope'],
   timeline: ['scope', 'technology'],
   roadmap: ['scope', 'timeline'],
+  projectAnalysis: ['timeline', 'roadmap'],
 });
 
 export const ANALYSIS_SECTIONS = Object.freeze([
@@ -122,6 +125,17 @@ export const ANALYSIS_SECTIONS = Object.freeze([
     implemented: true,
     viewMode: 'roadmap',
   },
+  {
+    id: 'project-analysis',
+    label: 'Risk, Feasibility & Budget',
+    shortLabel: 'Risk & Budget',
+    route: '/workspace/project-analysis',
+    phase: 10,
+    stageKey: 'projectAnalysis',
+    dependsOn: ['timeline', 'roadmap'],
+    implemented: true,
+    viewMode: 'project-analysis',
+  },
 ]);
 
 /**
@@ -129,15 +143,6 @@ export const ANALYSIS_SECTIONS = Object.freeze([
  * Kept separate from active navigation so unfinished features are never exposed as functional.
  */
 export const FUTURE_ANALYSIS_SECTIONS = Object.freeze([
-  {
-    id: 'risk',
-    label: 'Risk & Feasibility Analysis',
-    route: '/workspace/risk',
-    phase: 10,
-    stageKey: 'risk',
-    dependsOn: ['scope', 'technology'],
-    implemented: false,
-  },
   {
     id: 'pdf',
     label: 'PDF Document Analysis',

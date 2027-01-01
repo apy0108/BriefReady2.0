@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   analyzeAmbiguities,
+  analyzeProject,
   analyzeRequirements,
   analyzeScope,
   classifyProject,
@@ -59,6 +60,7 @@ function loadPersistedWorkspace() {
       technologyResult: parsed.technologyResult || null,
       timelineResult: parsed.timelineResult || null,
       roadmapResult: parsed.roadmapResult || null,
+      projectAnalysisResult: parsed.projectAnalysisResult || null,
       stageStates: restoredStages,
     };
   } catch {
@@ -104,6 +106,9 @@ export function ClassificationProvider({ children }) {
   const [technologyResult, setTechnologyResult] = useState(() => initial?.technologyResult || null);
   const [timelineResult, setTimelineResult] = useState(() => initial?.timelineResult || null);
   const [roadmapResult, setRoadmapResult] = useState(() => initial?.roadmapResult || null);
+  const [projectAnalysisResult, setProjectAnalysisResult] = useState(
+    () => initial?.projectAnalysisResult || null
+  );
   const [stageStates, setStageStates] = useState(
     () => initial?.stageStates || createEmptyStageStates()
   );
@@ -122,6 +127,7 @@ export function ClassificationProvider({ children }) {
     technologyResult: initial?.technologyResult || null,
     timelineResult: initial?.timelineResult || null,
     roadmapResult: initial?.roadmapResult || null,
+    projectAnalysisResult: initial?.projectAnalysisResult || null,
     stageStates: initial?.stageStates || createEmptyStageStates(),
   });
 
@@ -138,6 +144,7 @@ export function ClassificationProvider({ children }) {
       technologyResult,
       timelineResult,
       roadmapResult,
+      projectAnalysisResult,
       stageStates,
     };
   }, [
@@ -148,6 +155,7 @@ export function ClassificationProvider({ children }) {
     technologyResult,
     timelineResult,
     roadmapResult,
+    projectAnalysisResult,
     stageStates,
   ]);
 
@@ -159,7 +167,8 @@ export function ClassificationProvider({ children }) {
       !scopeResult &&
       !technologyResult &&
       !timelineResult &&
-      !roadmapResult
+      !roadmapResult &&
+      !projectAnalysisResult
     ) {
       clearPersistedWorkspace();
       return;
@@ -172,6 +181,7 @@ export function ClassificationProvider({ children }) {
       technologyResult,
       timelineResult,
       roadmapResult,
+      projectAnalysisResult,
       stageStates,
     });
   }, [
@@ -182,6 +192,7 @@ export function ClassificationProvider({ children }) {
     technologyResult,
     timelineResult,
     roadmapResult,
+    projectAnalysisResult,
     stageStates,
   ]);
 
@@ -247,12 +258,14 @@ export function ClassificationProvider({ children }) {
       setTechnologyResult(null);
       setTimelineResult(null);
       setRoadmapResult(null);
+      setProjectAnalysisResult(null);
       snapshotRef.current.requirementsResult = null;
       snapshotRef.current.ambiguityResult = null;
       snapshotRef.current.scopeResult = null;
       snapshotRef.current.technologyResult = null;
       snapshotRef.current.timelineResult = null;
       snapshotRef.current.roadmapResult = null;
+      snapshotRef.current.projectAnalysisResult = null;
 
       const fresh = createEmptyStageStates();
       fresh.classification = { status: 'completed', error: null, updatedAt: now };
@@ -277,6 +290,7 @@ export function ClassificationProvider({ children }) {
       technologyResult: null,
       timelineResult: null,
       roadmapResult: null,
+      projectAnalysisResult: null,
       stageStates: createEmptyStageStates(),
     };
     setSessionResult(null);
@@ -286,6 +300,7 @@ export function ClassificationProvider({ children }) {
     setTechnologyResult(null);
     setTimelineResult(null);
     setRoadmapResult(null);
+    setProjectAnalysisResult(null);
     setStageStates(createEmptyStageStates());
     setWorkflowState({ running: false, activeStage: null, failedStage: null });
     clearPersistedWorkspace();
@@ -413,7 +428,7 @@ export function ClassificationProvider({ children }) {
   }, [markDownstreamStale, updateStageState]);
 
   const saveRoadmapResult = useCallback(
-    ({ roadmapAnalysis, projectName }) => {
+    ({ roadmapAnalysis, projectName }, { markStale = true } = {}) => {
       const now = new Date().toISOString();
       const entry = {
         roadmapAnalysis,
@@ -423,14 +438,39 @@ export function ClassificationProvider({ children }) {
       snapshotRef.current.roadmapResult = entry;
       setRoadmapResult(entry);
       updateStageState('roadmap', { status: 'completed', error: null, updatedAt: now });
+      if (markStale) {
+        markDownstreamStale('roadmap');
+      }
     },
-    [updateStageState]
+    [markDownstreamStale, updateStageState]
   );
 
   const clearRoadmapResult = useCallback(() => {
     snapshotRef.current.roadmapResult = null;
     setRoadmapResult(null);
     updateStageState('roadmap', { status: 'idle', error: null, updatedAt: null });
+    markDownstreamStale('roadmap');
+  }, [markDownstreamStale, updateStageState]);
+
+  const saveProjectAnalysisResult = useCallback(
+    ({ projectAnalysis, projectName }) => {
+      const now = new Date().toISOString();
+      const entry = {
+        projectAnalysis,
+        projectName: typeof projectName === 'string' ? projectName.trim() : '',
+        createdAt: now,
+      };
+      snapshotRef.current.projectAnalysisResult = entry;
+      setProjectAnalysisResult(entry);
+      updateStageState('projectAnalysis', { status: 'completed', error: null, updatedAt: now });
+    },
+    [updateStageState]
+  );
+
+  const clearProjectAnalysisResult = useCallback(() => {
+    snapshotRef.current.projectAnalysisResult = null;
+    setProjectAnalysisResult(null);
+    updateStageState('projectAnalysis', { status: 'idle', error: null, updatedAt: null });
   }, [updateStageState]);
 
   /**
@@ -466,6 +506,7 @@ export function ClassificationProvider({ children }) {
         technology: snap.technologyResult?.technologyAnalysis,
         timeline: snap.timelineResult?.timelineAnalysis,
         roadmap: snap.roadmapResult?.roadmapAnalysis,
+        projectAnalysis: snap.projectAnalysisResult?.projectAnalysis,
       };
       const existingStatus = snap.stageStates[stageKey]?.status;
 
@@ -651,8 +692,35 @@ export function ClassificationProvider({ children }) {
           if (!response.data?.roadmapAnalysis) {
             throw { code: 'AI_INVALID_RESPONSE' };
           }
-          saveRoadmapResult({
-            roadmapAnalysis: response.data.roadmapAnalysis,
+          saveRoadmapResult(
+            {
+              roadmapAnalysis: response.data.roadmapAnalysis,
+              projectName,
+            },
+            { markStale: markDownstreamOnSuccess }
+          );
+          return { ok: true };
+        }
+
+        if (stageKey === 'projectAnalysis') {
+          const response = await analyzeProject({
+            projectName,
+            projectDescription,
+            classification: snap.sessionResult?.classification || null,
+            requirements: snap.requirementsResult?.requirements || null,
+            ambiguityAnalysis: snap.ambiguityResult?.ambiguityAnalysis || null,
+            scopeAnalysis: snap.scopeResult?.scopeAnalysis || null,
+            technologyAnalysis: snap.technologyResult?.technologyAnalysis || null,
+            timelineAnalysis: snap.timelineResult?.timelineAnalysis || null,
+            roadmapAnalysis: snap.roadmapResult?.roadmapAnalysis || null,
+            signal: effectiveSignal,
+          });
+          if (runId !== null && runIdRef.current !== runId) return { ok: false, aborted: true };
+          if (!response.data?.projectAnalysis) {
+            throw { code: 'AI_INVALID_RESPONSE' };
+          }
+          saveProjectAnalysisResult({
+            projectAnalysis: response.data.projectAnalysis,
             projectName,
           });
           return { ok: true };
@@ -684,6 +752,7 @@ export function ClassificationProvider({ children }) {
       saveTechnologyResult,
       saveTimelineResult,
       saveRoadmapResult,
+      saveProjectAnalysisResult,
       updateStageState,
     ]
   );
@@ -736,6 +805,7 @@ export function ClassificationProvider({ children }) {
           technologyResult: null,
           timelineResult: null,
           roadmapResult: null,
+          projectAnalysisResult: null,
           stageStates: createEmptyStageStates(),
         };
         setSessionResult(snapshotRef.current.sessionResult);
@@ -745,6 +815,7 @@ export function ClassificationProvider({ children }) {
         setTechnologyResult(null);
         setTimelineResult(null);
         setRoadmapResult(null);
+        setProjectAnalysisResult(null);
         setStageStates(createEmptyStageStates());
       }
 
@@ -811,6 +882,7 @@ export function ClassificationProvider({ children }) {
       technologyResult,
       timelineResult,
       roadmapResult,
+      projectAnalysisResult,
       stageStates,
       workflowState,
       saveClassificationResult,
@@ -827,6 +899,8 @@ export function ClassificationProvider({ children }) {
       clearTimelineResult,
       saveRoadmapResult,
       clearRoadmapResult,
+      saveProjectAnalysisResult,
+      clearProjectAnalysisResult,
       runStage,
       runSequentialWorkflow,
       retryStage,
@@ -840,6 +914,7 @@ export function ClassificationProvider({ children }) {
       technologyResult,
       timelineResult,
       roadmapResult,
+      projectAnalysisResult,
       stageStates,
       workflowState,
       saveClassificationResult,
@@ -856,6 +931,8 @@ export function ClassificationProvider({ children }) {
       clearTimelineResult,
       saveRoadmapResult,
       clearRoadmapResult,
+      saveProjectAnalysisResult,
+      clearProjectAnalysisResult,
       runStage,
       runSequentialWorkflow,
       retryStage,

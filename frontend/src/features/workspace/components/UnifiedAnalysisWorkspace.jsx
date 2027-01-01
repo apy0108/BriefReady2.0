@@ -20,6 +20,7 @@ import { AmbiguityReport } from './AmbiguityReport.jsx';
 import { AnalysisNavigation } from './AnalysisNavigation.jsx';
 import { ClassificationResult } from './ClassificationResult.jsx';
 import { RequirementsReport } from './RequirementsReport.jsx';
+import { ProjectAnalysisReport } from './ProjectAnalysisReport.jsx';
 import { RoadmapReport } from './RoadmapReport.jsx';
 import { ScopeReport } from './ScopeReport.jsx';
 import { TechnologyReport } from './TechnologyReport.jsx';
@@ -42,6 +43,7 @@ export function UnifiedAnalysisWorkspace() {
     technologyResult,
     timelineResult,
     roadmapResult,
+    projectAnalysisResult,
     stageStates,
     workflowState,
     runStage,
@@ -60,9 +62,11 @@ export function UnifiedAnalysisWorkspace() {
       technology: Boolean(technologyResult?.technologyAnalysis),
       timeline: Boolean(timelineResult?.timelineAnalysis),
       roadmap: Boolean(roadmapResult?.roadmapAnalysis),
+      projectAnalysis: Boolean(projectAnalysisResult?.projectAnalysis),
     }),
     [
       ambiguityResult?.ambiguityAnalysis,
+      projectAnalysisResult?.projectAnalysis,
       requirementsResult?.requirements,
       roadmapResult?.roadmapAnalysis,
       scopeResult?.scopeAnalysis,
@@ -315,6 +319,14 @@ export function UnifiedAnalysisWorkspace() {
         <RoadmapReport
           roadmapAnalysis={roadmapResult.roadmapAnalysis}
           projectName={sessionResult?.projectName || roadmapResult.projectName}
+          embedded
+        />
+      );
+    } else if (activeSection.viewMode === 'project-analysis') {
+      reportNode = (
+        <ProjectAnalysisReport
+          projectAnalysis={projectAnalysisResult.projectAnalysis}
+          projectName={sessionResult?.projectName || projectAnalysisResult.projectName}
           embedded
         />
       );

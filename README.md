@@ -4,7 +4,7 @@ BriefReady 2.0 is an AI-powered project requirement analysis and planning platfo
 
 **Target users:** freelance developers, freelance designers, small development teams, small digital agencies, and independent consultants.
 
-> **Status:** Phase 9 complete (Gemini classification, requirements, ambiguity & traceability, scope & deliverables, technology recommendations, PERT timeline & effort estimation, and dependency-aware development roadmap across the unified `/workspace/*` workflow). Risk/feasibility/budget analysis, PDF extraction, and report export are scheduled for Phase 10+.
+> **Status:** Phase 10 complete (Gemini classification, requirements, ambiguity & traceability, scope & deliverables, technology recommendations, PERT timeline & effort estimation, dependency-aware development roadmap, and risk/feasibility/complexity/INR budget analysis across the unified `/workspace/*` workflow). PDF extraction, one-click orchestration, and report export are scheduled for Phase 11+.
 
 ## Planned Capabilities
 
@@ -96,6 +96,7 @@ Never store secrets in `VITE_*` variables because Vite embeds them in client bun
 | `/workspace/technology` | Lazy | Recommended stack, alternatives, standard & advanced comparisons, complexity/feasibility/suitability scores, and optional technologies |
 | `/workspace/timeline` | Lazy | Best-case/expected/conservative durations, PERT effort breakdown, stage estimates, schedule dependencies, team scenarios, assumptions & confidence |
 | `/workspace/roadmap` | Lazy | Relative Gantt-style timeline, milestones, sequenced tasks, deliverable mapping, parallel work groups, unresolved decisions & cycle validation |
+| `/workspace/project-analysis` | Lazy | Weighted 10-factor complexity, 5-dimension feasibility, accessible `5×5` risk matrix & register, INR budget breakdown, and Phase 8/9 linkage |
 | `/architecture` | Lazy | Client-side Mermaid.js Architecture Diagram Workspace (render, edit, validate, sanitize, zoom/pan, SVG/PNG export) |
 | `/about` | Lazy | Product overview, engineering principles, and delivery phase status |
 

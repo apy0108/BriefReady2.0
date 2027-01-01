@@ -7,6 +7,7 @@ const SCOPE_TIMEOUT_MS = 55000;
 const TECHNOLOGY_TIMEOUT_MS = 65000;
 const TIMELINE_TIMEOUT_MS = 65000;
 const ROADMAP_TIMEOUT_MS = 65000;
+const PROJECT_ANALYSIS_TIMEOUT_MS = 75000;
 
 /**
  * Calls the backend project classification endpoint (`POST /api/classify`).
@@ -247,6 +248,52 @@ export function generateRoadmap({
       ...(scopeAnalysis ? { scopeAnalysis } : {}),
       ...(technologyAnalysis ? { technologyAnalysis } : {}),
       ...(timelineAnalysis ? { timelineAnalysis } : {}),
+    }),
+  });
+}
+
+/**
+ * Calls the backend Phase 10 risk, feasibility, complexity & budget analysis endpoint.
+ */
+export function analyzeProject({
+  projectName = '',
+  projectDescription,
+  currency = 'INR',
+  classification = null,
+  requirements = null,
+  ambiguityAnalysis = null,
+  scopeAnalysis = null,
+  technologyAnalysis = null,
+  timelineAnalysis = null,
+  roadmapAnalysis = null,
+  signal,
+}) {
+  return apiRequest('/api/analyze-project', {
+    method: 'POST',
+    timeoutMs: PROJECT_ANALYSIS_TIMEOUT_MS,
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      projectName: projectName.trim(),
+      projectDescription: projectDescription.trim(),
+      currency,
+      ...(classification
+        ? {
+            classification: {
+              primaryCategory: classification.primaryCategory,
+              projectType: classification.projectType,
+              platform: classification.platform,
+            },
+          }
+        : {}),
+      ...(requirements ? { requirements } : {}),
+      ...(ambiguityAnalysis ? { ambiguityAnalysis } : {}),
+      ...(scopeAnalysis ? { scopeAnalysis } : {}),
+      ...(technologyAnalysis ? { technologyAnalysis } : {}),
+      ...(timelineAnalysis ? { timelineAnalysis } : {}),
+      ...(roadmapAnalysis ? { roadmapAnalysis } : {}),
     }),
   });
 }

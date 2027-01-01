@@ -438,6 +438,57 @@ Generates a project-specific, dependency-aware development roadmap with mileston
 - All cross-phase references (`sourceTimelineTaskId`, `requirementIds`, `deliverableIds`, `milestoneId`, `dependencyIds`, `affectedMilestoneId`, `affectedTaskIds`) are validated strictly.
 - Circular dependencies across tasks or milestones are rejected deterministically via 3-color DFS (`502 AI_INVALID_RESPONSE`).
 
+### `POST /api/analyze-project` (Phase 10)
+
+Computes weighted project complexity (`0–100`), weighted feasibility (`0–100`), prioritized risk register and `5×5` matrix, and deterministic INR (or configured currency) budget estimates grounded in Phases 3–9 outputs.
+
+**Request body:** `{ projectName?, projectDescription, currency?, classification?, requirements?, ambiguityAnalysis?, scopeAnalysis?, technologyAnalysis?, timelineAnalysis?, roadmapAnalysis? }`
+
+- `currency`: optional enum (`INR` default, `USD`, `EUR`, `GBP`).
+
+**Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "projectAnalysis": {
+      "complexity": { "overallScore": 0, "category": "Moderate", "factors": [], "components": [], "mainDrivers": [], "couldIncreaseComplexity": [], "couldReduceComplexity": [] },
+      "feasibility": { "overallScore": 0, "category": "Good", "classification": "Feasible with conditions", "classificationReason": "", "dimensions": [] },
+      "risks": { "register": [], "severityCounts": { "Critical": 0, "High": 0, "Medium": 0, "Low": 0 }, "totalRisks": 0, "matrix": [] },
+      "budget": {
+        "currency": "INR",
+        "rateBasis": "",
+        "roleAllocations": [],
+        "allocatedHours": 0,
+        "phase8BaselineHours": 0,
+        "hoursMatchPhase8": true,
+        "developmentCost": { "minimum": 0, "expected": 0, "conservative": 0 },
+        "oneTimeInfrastructure": { "items": [], "minimum": 0, "expected": 0, "conservative": 0 },
+        "recurringInfrastructure": { "items": [], "monthlyExpected": 0, "annualExpected": 0 },
+        "contingency": { "percent": 0, "amount": 0, "rationale": "" },
+        "totals": { "minimum": 0, "expected": 0, "conservative": 0 },
+        "confidence": "Medium",
+        "confidenceExplanation": "",
+        "assumptions": [],
+        "costDrivers": []
+      },
+      "baseline": { "expectedDuration": null, "durationUnit": "weeks", "totalPersonHours": 0, "preservedFromPhase8": true },
+      "summary": {}
+    }
+  },
+  "meta": { "requestId": "...", "durationMs": 0, "model": "gemini-3.5-flash-lite", "providerLatencyMs": 0 }
+}
+```
+
+**Scoring weights & validation rules:**
+- Complexity weights (sum `100%`): Functional `16%`, Non-functional `8%`, Architecture `12%`, Technology `10%`, Integration `12%`, Data & Database `10%`, Security `10%`, User & Role `6%`, Infrastructure `6%`, Development & Testing `10%`.
+- Feasibility weights (sum `100%`): Technical `30%`, Schedule `25%`, Resource `20%`, Operational `15%`, Economic `10%`.
+- Category bands (`0–100`): `0–20` Very Low/Very Poor, `21–40` Low/Poor, `41–60` Moderate, `61–80` High/Good, `81–100` Very High/Very Good.
+- Risk matrix: `likelihood (1–5) × impact (1–5)` → `1–4` Low, `5–9` Medium, `10–16` High, `17–25` Critical.
+- Risk IDs must be unique; all `requirementIds`, `deliverableIds`, `taskIds`, and `affectedMilestoneIds` references are verified against supplied Phase 4/6/8/9 IDs.
+- Infrastructure costs must be non-negative with `minAmount <= expectedAmount <= maxAmount`; `contingencyPercent` must be `0–30`.
+
 ## Guidelines for Future Endpoints
 
 1. Parse JSON request bodies via `readJsonWithLimit(request, config.maxRequestBodyBytes)`.
