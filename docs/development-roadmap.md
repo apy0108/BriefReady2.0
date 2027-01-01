@@ -14,8 +14,8 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | Phase 7 | Technology Stack Recommendations and Comparison (Standard & Advanced) | Complete |
 | Phase 8 | Timeline and Effort Estimation | Complete |
 | Phase 9 | Development Roadmap Generation | Complete |
-| Phase 10 | Risk, Feasibility, Complexity, and Budget Analysis | Complete (awaiting review) |
-| Phase 11 | PDF Upload and Document Analysis | Planned |
+| Phase 10 | Complexity and Feasibility Analysis (budget & risk register removed) | Complete |
+| Phase 11 | PDF Upload and Document Analysis | Complete (awaiting review) |
 | Phase 12 | One-Click Analysis Orchestration | Planned |
 | Phase 13 | Editable Reports, Export, and WhatsApp Sharing | Planned |
 | Phase 14 | Testing, Performance Optimisation, and Deployment | Planned |
@@ -88,15 +88,17 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - Integrated as tab 8 (`/workspace/roadmap`) in the unified analysis workspace with a lightweight CSS Gantt timeline, expandable milestones, parallel work groups, unresolved decisions, and disabled **Continue to Risk & Feasibility Analysis** (`Coming in Phase 10`).
 - Verified with unit tests and 6 genuine live Gemini test scenarios (cake shop, learning platform, Android expense tracker, simple portfolio, AI document assistant, hospital management system).
 
-### Phase 10 — Risk, Feasibility, Complexity, and Budget Analysis (Current)
+### Phase 10 — Complexity and Feasibility Analysis
 - Modular `projectAnalysisSchema.js`, `projectAnalysisCalculator.js`, `projectAnalysisPrompt.js`, `projectAnalysisService.js`, and `POST /api/analyze-project` reusing `geminiProvider.js`.
-- Deterministic weighted 10-factor complexity (`0–100`), weighted 5-dimension feasibility (`0–100`), accessible `5×5` risk matrix & prioritized register (`likelihood × impact`, exact cross-phase ID refs), and INR (default, configurable `INR`/`USD`/`EUR`/`GBP`) budget calculations preserving Phase 8 person-hours.
-- Separated one-time vs recurring infrastructure costs, deterministic contingency percentage, monotonic min/expected/conservative budget totals, and explicit `isAssumedRate` / `isIndicative` flags.
-- Integrated as tab 9 (`/workspace/project-analysis`) in the unified analysis workspace with expandable risks, accessible matrix cells, and cross-phase link to `/workspace/roadmap`.
-- Verified with 81 unit tests (all passing) and 6 genuine live Gemini test scenarios (cake shop, online learning platform, Android expense tracker, simple portfolio, AI document assistant, hospital management system).
+- Weighted 10-factor complexity (`0–100`), 4-dimension weighted feasibility (`Technical 35%`, `Schedule 25%`, `Resource 20%`, `Operational 20%`), Economic feasibility labeled `Requires further information` when no cost constraints are provided, and concise feasibility considerations linked to Phase 4/6/8/9 IDs.
+- Budget estimation and the separate Risk Register / `5×5` Risk Matrix were completely removed in the Phase 8–10 refinement (`38b172b`).
 
-### Phase 11 — PDF Upload and Document Analysis
-- Client-side PDF text extraction with validation and size limits (lazy-loaded PDF.js or compatible JS extractor).
+### Phase 11 — PDF Upload and Document Analysis (Current)
+- Cloudflare Workers-compatible `unpdf` extraction (`backend/src/services/pdfExtractor.js`) behind `POST /api/analyze-document` supporting `multipart/form-data` and raw `application/pdf`.
+- Strict validation (`%PDF-` magic header, MIME, `.pdf` extension, configurable `MAX_PDF_BYTES`, empty/corrupt/password-protected/image-only/partial handling) with zero document-content logging.
+- Page-level text preservation (`pages: [{ pageNumber, text, charCount, hasText }]`), metadata extraction, honest `requiresOcr: true` detection for scanned PDFs, and compact expandable preview UI (`DocumentPreviewCard.jsx`).
+- Supports Text-only, PDF-only, and Text + PDF with source provenance and explicit conflict detection (`documentProvenance.js`).
+- Verified with 97 unit & genuine ISO 32000 PDF binary tests.
 
 ### Phase 12 — One-Click Analysis Orchestration
 - Single-button end-to-end execution combining sequential dependencies and parallel independent analysis modules to minimize total latency.

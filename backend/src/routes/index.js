@@ -1,5 +1,6 @@
 import { AppError, ErrorCodes } from '../utils/errors.js';
 import { handleAnalyzeAmbiguities } from './analyzeAmbiguities.js';
+import { handleAnalyzeDocument } from './analyzeDocument.js';
 import { handleAnalyzeRequirements } from './analyzeRequirements.js';
 import { handleAnalyzeProject } from './analyzeProjectAnalysis.js';
 import { handleGenerateRoadmap } from './analyzeRoadmap.js';
@@ -66,6 +67,12 @@ const ROUTES = new Map([
     '/api/analyze-project',
     {
       POST: handleAnalyzeProject,
+    },
+  ],
+  [
+    '/api/analyze-document',
+    {
+      POST: handleAnalyzeDocument,
     },
   ],
 ]);

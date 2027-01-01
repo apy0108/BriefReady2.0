@@ -242,12 +242,23 @@ export function ClassificationProvider({ children }) {
   }, []);
 
   const saveClassificationResult = useCallback(
-    ({ classification, projectName, projectDescription }) => {
+    ({
+      classification,
+      projectName,
+      projectDescription,
+      documentResult = null,
+      sourceProvenance = null,
+    }) => {
       const now = new Date().toISOString();
+      const prev = snapshotRef.current.sessionResult;
       const entry = {
         classification,
         projectName: typeof projectName === 'string' ? projectName.trim() : '',
         projectDescription: typeof projectDescription === 'string' ? projectDescription.trim() : '',
+        documentResult:
+          documentResult !== undefined ? documentResult : prev?.documentResult || null,
+        sourceProvenance:
+          sourceProvenance !== undefined ? sourceProvenance : prev?.sourceProvenance || null,
         createdAt: now,
       };
       snapshotRef.current.sessionResult = entry;
@@ -545,7 +556,15 @@ export function ClassificationProvider({ children }) {
           if (runId !== null && runIdRef.current !== runId) return { ok: false, aborted: true };
           const classification = response.data?.classification;
           if (!classification) throw { code: 'AI_INVALID_RESPONSE' };
-          saveClassificationResult({ classification, projectName, projectDescription });
+          saveClassificationResult({
+            classification,
+            projectName,
+            projectDescription,
+            documentResult:
+              inputOverride?.documentResult ?? snap.sessionResult?.documentResult ?? null,
+            sourceProvenance:
+              inputOverride?.sourceProvenance ?? snap.sessionResult?.sourceProvenance ?? null,
+          });
           return { ok: true };
         }
 
@@ -778,6 +797,8 @@ export function ClassificationProvider({ children }) {
     async ({
       projectName = '',
       projectDescription = '',
+      documentResult = null,
+      sourceProvenance = null,
       startFrom = 'classification',
       force = false,
       resetPrevious = false,
@@ -796,6 +817,8 @@ export function ClassificationProvider({ children }) {
                 classification: null,
                 projectName: projectName.trim(),
                 projectDescription: projectDescription.trim(),
+                documentResult,
+                sourceProvenance,
                 createdAt: null,
               }
             : null,
@@ -833,7 +856,10 @@ export function ClassificationProvider({ children }) {
 
         const stageResult = await runStage(stageKey, {
           force: force && stageKey === startFrom,
-          inputOverride: stageKey === 'classification' ? { projectName, projectDescription } : null,
+          inputOverride:
+            stageKey === 'classification'
+              ? { projectName, projectDescription, documentResult, sourceProvenance }
+              : null,
           signal: controller.signal,
           runId,
           markDownstreamOnSuccess: true,

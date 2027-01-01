@@ -165,23 +165,42 @@ Key design choices:
 - **Phase 8 preservation:** Maps roadmap tasks to Phase 8 `TASK-*` IDs by reference and preserves `expectedDuration` and `totalPersonHours` without overwriting them.
 - **Unified workspace tab 8:** Registered in `analysisSections.js` with a lightweight CSS relative Gantt timeline (no heavy charting library).
 
-## Risk, Feasibility, Complexity & Budget Analysis (Phase 10)
+## Complexity & Feasibility Analysis (Phase 10)
 
 Reuses the shared `geminiProvider.js`, `flattenRequirements()`, `ClassificationContext.jsx`, and `UnifiedAnalysisWorkspace.jsx`:
 
 ```text
 Roadmap -> analysisApiBoundary.analyzeProject() -> POST /api/analyze-project
   -> projectAnalysisService.js (projectAnalysisPrompt.js + geminiProvider.js + projectAnalysisSchema.js)
-  + projectAnalysisCalculator.js (deterministic weighted scores, 5×5 risk matrix, INR/currency budget arithmetic)
+  + projectAnalysisCalculator.js (deterministic weighted complexity & feasibility scores)
   -> ProjectAnalysisReport (/workspace/project-analysis)
 ```
 
 Key design choices:
-- **Deterministic weighted scoring:** Gemini emits independent unweighted `0–100` factor/dimension scores and `1–5` risk likelihood/impact integers; `projectAnalysisCalculator.js` computes weighted complexity (`10` factors totaling `100%`), weighted feasibility (`5` dimensions totaling `100%`), category labels, `likelihood × impact` risk scores (`1–25`), and the `5×5` matrix deterministically.
-- **Grounded INR budget arithmetic:** Defaults to `INR` (`₹`) with configurable `INR`/`USD`/`EUR`/`GBP`, checks role allocation hours against Phase 8 `totalPersonHours`, derives min/conservative dev costs from Phase 8 effort ratios, separates one-time vs recurring infrastructure costs, applies contingency percentage deterministically, and marks assumed rates and indicative pricing explicitly.
-- **Unified workspace tab 9:** Registered in `analysisSections.js` with an accessible `5×5` risk matrix (text labels and scores, never color-only) and cross-phase links back to `/workspace/roadmap`.
+- **Deterministic weighted scoring:** Gemini emits independent unweighted `0–100` factor/dimension scores; `projectAnalysisCalculator.js` computes weighted complexity (`10` factors totaling `100%`) and weighted feasibility (`4` core dimensions totaling `100%`: Technical `35%`, Schedule `25%`, Resource `20%`, Operational `20%`).
+- **No fabricated budgets or risk registers:** Budget estimation and the separate Risk Register / `5×5` Risk Matrix were intentionally removed so costs and risk scores are never invented. Economic feasibility is labeled `Requires further information` (`score: null`) unless genuine cost constraints are supplied.
+- **Concise feasibility considerations:** Key integration, technical uncertainty, external dependency, offline sync, and schedule considerations remain linked to Phase 4/6/8/9 IDs without a risk register.
+- **Unified workspace tab 9:** Registered in `analysisSections.js` with cross-phase links to `/workspace/roadmap` and `/workspace/timeline`.
 
-## AI Integration Boundary (Phase 11+)
+## PDF Upload & Document Extraction (Phase 11)
+
+Uses `unpdf` (serverless `pdf.js` build compatible with Cloudflare Workers, zero `canvas`/`fs` Node-only dependencies):
+
+```text
+FileUpload / ProjectWorkspace -> analysisApiBoundary.analyzeDocument()
+  -> POST /api/analyze-document (multipart/form-data or application/pdf)
+  -> pdfExtractor.js (MIME/extension/%PDF- signature/size checks + unpdf page-level extraction)
+  -> DocumentPreviewCard (compact summary + collapsed-by-default page-by-page viewer)
+  -> documentProvenance.js (text_only | pdf_only | text_and_pdf + conflict preservation)
+```
+
+Key design choices:
+- **Page-level preservation:** Returns `pages: [{ pageNumber, text, charCount, hasText }]` alongside `[Page N]`-marked `extractedText` and PDF metadata so downstream phases retain exact page provenance.
+- **Honest extraction statuses:** `success`, `partial`, `no_extractable_text` (`requiresOcr: true`), `password_protected`, `invalid_pdf`, `extraction_failed`. Never fabricates content for scanned/image-only PDFs; OCR is not yet supported in Phase 11.
+- **Source provenance & conflict handling:** Supports Text-only, PDF-only (no manual copy-paste required), and Text + PDF (labeled sections keeping both sources distinguishable and surfacing contradictions explicitly).
+- **Security & privacy:** Validates `%PDF-` magic header, MIME type, `.pdf` extension, configurable `MAX_PDF_BYTES` (`10 MiB`), `MAX_PDF_PAGES` (`100`), `MAX_EXTRACTED_TEXT_CHARS` (`120000`), and `PDF_EXTRACT_TIMEOUT_MS` (`15000`); never logs extracted document text.
+
+## AI Integration Boundary (Phase 12+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 

@@ -1,6 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { analyzeDocument, formatAnalysisError } from '../../../services/analysisApiBoundary.js';
 import { useClassificationSession } from '../context/ClassificationContext.jsx';
+import { buildProjectSourcePayload } from '../utils/documentProvenance.js';
 import {
   validatePdfFile,
   validateProjectDescription,
@@ -18,10 +20,23 @@ export function useProjectWorkspace() {
   const [projectDomain, setProjectDomainState] = useState('');
   const [description, setDescriptionState] = useState('');
   const [pdfFile, setPdfFile] = useState(null);
+  const [documentStatus, setDocumentStatus] = useState('idle'); // idle | uploading | ready | warning | error
+  const [documentResult, setDocumentResult] = useState(null);
+  const [documentError, setDocumentError] = useState(null);
   const [errors, setErrors] = useState({});
 
   const [analysisStatus, setAnalysisStatus] = useState('idle'); // idle | loading | error
   const [analysisError, setAnalysisError] = useState(null);
+
+  const uploadControllerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (uploadControllerRef.current) {
+        uploadControllerRef.current.abort();
+      }
+    };
+  }, []);
 
   const setFieldError = useCallback((field, message) => {
     setErrors((prev) => {
@@ -52,19 +67,25 @@ export function useProjectWorkspace() {
     [setFieldError]
   );
 
+  const hasUsablePdfText =
+    Boolean(documentResult) &&
+    (documentResult.extractionStatus === 'success' ||
+      documentResult.extractionStatus === 'partial') &&
+    Boolean(documentResult.extractedText?.trim());
+
   const setDescription = useCallback(
     (value) => {
       setDescriptionState(value);
       if (value.trim()) {
         setFieldError(
           'description',
-          validateProjectDescription(value, { hasPdf: Boolean(pdfFile) })
+          validateProjectDescription(value, { hasPdf: hasUsablePdfText })
         );
       } else {
         setFieldError('description', null);
       }
     },
-    [pdfFile, setFieldError]
+    [hasUsablePdfText, setFieldError]
   );
 
   const handleClearDescription = useCallback(() => {
@@ -73,21 +94,65 @@ export function useProjectWorkspace() {
   }, [setFieldError]);
 
   const handlePdfSelect = useCallback(
-    (file) => {
+    async (file) => {
       const pdfError = validatePdfFile(file);
       if (pdfError) {
         setFieldError('pdfFile', pdfError);
         return;
       }
+
+      if (uploadControllerRef.current) {
+        uploadControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      uploadControllerRef.current = controller;
+
       setPdfFile(file);
+      setDocumentResult(null);
+      setDocumentError(null);
+      setDocumentStatus('uploading');
       setFieldError('pdfFile', null);
-      setFieldError('description', validateProjectDescription(description, { hasPdf: true }));
+      setFieldError('description', null);
+
+      try {
+        const res = await analyzeDocument({ file, signal: controller.signal });
+        if (controller.signal.aborted) return;
+        const doc = res.data?.document || null;
+        setDocumentResult(doc);
+        if (doc?.extractionStatus === 'success') {
+          setDocumentStatus('ready');
+        } else if (
+          doc?.extractionStatus === 'partial' ||
+          doc?.extractionStatus === 'no_extractable_text'
+        ) {
+          setDocumentStatus('warning');
+        } else {
+          setDocumentStatus('error');
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        const formatted = formatAnalysisError(err);
+        setDocumentStatus('error');
+        setDocumentError(formatted);
+        setFieldError('pdfFile', formatted.message);
+      } finally {
+        if (uploadControllerRef.current === controller) {
+          uploadControllerRef.current = null;
+        }
+      }
     },
-    [description, setFieldError]
+    [setFieldError]
   );
 
   const handlePdfRemove = useCallback(() => {
+    if (uploadControllerRef.current) {
+      uploadControllerRef.current.abort();
+      uploadControllerRef.current = null;
+    }
     setPdfFile(null);
+    setDocumentResult(null);
+    setDocumentError(null);
+    setDocumentStatus('idle');
     setFieldError('pdfFile', null);
   }, [setFieldError]);
 
@@ -102,20 +167,36 @@ export function useProjectWorkspace() {
     return result;
   }, [description, pdfFile, projectDomain, projectName]);
 
+  const sourcePayload = useMemo(
+    () =>
+      buildProjectSourcePayload({
+        manualDescription: description,
+        documentResult,
+      }),
+    [description, documentResult]
+  );
+
   const handleAnalyseProject = useCallback(() => {
-    if (analysisStatus === 'loading' || workflowState.running) {
-      return; // Prevent accidental duplicate submissions.
+    if (analysisStatus === 'loading' || workflowState.running || documentStatus === 'uploading') {
+      return;
     }
 
     const nameError = validateProjectName(projectName);
-    const descriptionError = validateProjectDescription(description, { hasPdf: false });
     const nextErrors = {};
     if (nameError) nextErrors.projectName = nameError;
-    if (descriptionError) {
-      nextErrors.description =
-        pdfFile && !description.trim()
-          ? 'Enter a project description to analyse now. PDF text extraction arrives in a later phase.'
-          : descriptionError;
+
+    const trimmedDesc = description.trim();
+    if (!hasUsablePdfText) {
+      const descriptionError = validateProjectDescription(description, { hasPdf: false });
+      if (descriptionError) {
+        nextErrors.description =
+          pdfFile && documentResult?.extractionStatus === 'no_extractable_text'
+            ? 'No selectable text was extracted from this PDF (OCR required). Enter a project description to continue.'
+            : descriptionError;
+      }
+    } else if (trimmedDesc) {
+      const descriptionError = validateProjectDescription(description, { hasPdf: true });
+      if (descriptionError) nextErrors.description = descriptionError;
     }
 
     setErrors((prev) => ({
@@ -130,11 +211,11 @@ export function useProjectWorkspace() {
     setAnalysisStatus('idle');
     setAnalysisError(null);
 
-    // Start the sequential workflow inside ClassificationProvider so route navigation
-    // to the unified workspace never aborts or duplicates the classification call.
     runSequentialWorkflow({
       projectName,
-      projectDescription: description,
+      projectDescription: sourcePayload.effectiveDescription,
+      documentResult,
+      sourceProvenance: sourcePayload.provenance,
       startFrom: 'classification',
       force: true,
       resetPrevious: true,
@@ -144,19 +225,30 @@ export function useProjectWorkspace() {
   }, [
     analysisStatus,
     description,
+    documentResult,
+    documentStatus,
+    hasUsablePdfText,
     navigate,
     pdfFile,
     projectName,
     runSequentialWorkflow,
+    sourcePayload,
     workflowState.running,
   ]);
 
   const handleResetAll = useCallback(() => {
+    if (uploadControllerRef.current) {
+      uploadControllerRef.current.abort();
+      uploadControllerRef.current = null;
+    }
     clearClassificationResult();
     setProjectNameState('');
     setProjectDomainState('');
     setDescriptionState('');
     setPdfFile(null);
+    setDocumentResult(null);
+    setDocumentError(null);
+    setDocumentStatus('idle');
     setErrors({});
     setAnalysisStatus('idle');
     setAnalysisError(null);
@@ -171,6 +263,11 @@ export function useProjectWorkspace() {
     projectDomain,
     description,
     pdfFile,
+    documentStatus,
+    documentResult,
+    documentError,
+    sourceProvenance: sourcePayload.provenance,
+    hasUsablePdfText,
     errors,
     hasContent,
     analysisStatus,

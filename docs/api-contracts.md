@@ -440,11 +440,9 @@ Generates a project-specific, dependency-aware development roadmap with mileston
 
 ### `POST /api/analyze-project` (Phase 10)
 
-Computes weighted project complexity (`0–100`), weighted feasibility (`0–100`), prioritized risk register and `5×5` matrix, and deterministic INR (or configured currency) budget estimates grounded in Phases 3–9 outputs.
+Computes weighted project complexity (`0–100`), weighted core feasibility (`0–100` across Technical, Schedule, Resource, and Operational), economic feasibility status (unscored unless cost info is provided), and concise grounded feasibility considerations based on Phases 3–9 outputs. Budget estimates and risk registers/matrices are intentionally excluded.
 
-**Request body:** `{ projectName?, projectDescription, currency?, classification?, requirements?, ambiguityAnalysis?, scopeAnalysis?, technologyAnalysis?, timelineAnalysis?, roadmapAnalysis? }`
-
-- `currency`: optional enum (`INR` default, `USD`, `EUR`, `GBP`).
+**Request body:** `{ projectName?, projectDescription, classification?, requirements?, ambiguityAnalysis?, scopeAnalysis?, technologyAnalysis?, timelineAnalysis?, roadmapAnalysis? }`
 
 **Response `200 OK`:**
 
@@ -454,25 +452,15 @@ Computes weighted project complexity (`0–100`), weighted feasibility (`0–100
   "data": {
     "projectAnalysis": {
       "complexity": { "overallScore": 0, "category": "Moderate", "factors": [], "components": [], "mainDrivers": [], "couldIncreaseComplexity": [], "couldReduceComplexity": [] },
-      "feasibility": { "overallScore": 0, "category": "Good", "classification": "Feasible with conditions", "classificationReason": "", "dimensions": [] },
-      "risks": { "register": [], "severityCounts": { "Critical": 0, "High": 0, "Medium": 0, "Low": 0 }, "totalRisks": 0, "matrix": [] },
-      "budget": {
-        "currency": "INR",
-        "rateBasis": "",
-        "roleAllocations": [],
-        "allocatedHours": 0,
-        "phase8BaselineHours": 0,
-        "hoursMatchPhase8": true,
-        "developmentCost": { "minimum": 0, "expected": 0, "conservative": 0 },
-        "oneTimeInfrastructure": { "items": [], "minimum": 0, "expected": 0, "conservative": 0 },
-        "recurringInfrastructure": { "items": [], "monthlyExpected": 0, "annualExpected": 0 },
-        "contingency": { "percent": 0, "amount": 0, "rationale": "" },
-        "totals": { "minimum": 0, "expected": 0, "conservative": 0 },
-        "confidence": "Medium",
-        "confidenceExplanation": "",
-        "assumptions": [],
-        "costDrivers": []
+      "feasibility": {
+        "overallScore": 0,
+        "category": "Good",
+        "classification": "Feasible with conditions",
+        "classificationReason": "",
+        "dimensions": [],
+        "economic": { "status": "requires_further_information", "score": null, "label": "Economic feasibility", "category": "Requires further information", "explanation": "", "evidence": [], "limitations": [], "recommendations": [] }
       },
+      "considerations": [],
       "baseline": { "expectedDuration": null, "durationUnit": "weeks", "totalPersonHours": 0, "preservedFromPhase8": true },
       "summary": {}
     }
@@ -483,11 +471,59 @@ Computes weighted project complexity (`0–100`), weighted feasibility (`0–100
 
 **Scoring weights & validation rules:**
 - Complexity weights (sum `100%`): Functional `16%`, Non-functional `8%`, Architecture `12%`, Technology `10%`, Integration `12%`, Data & Database `10%`, Security `10%`, User & Role `6%`, Infrastructure `6%`, Development & Testing `10%`.
-- Feasibility weights (sum `100%`): Technical `30%`, Schedule `25%`, Resource `20%`, Operational `15%`, Economic `10%`.
-- Category bands (`0–100`): `0–20` Very Low/Very Poor, `21–40` Low/Poor, `41–60` Moderate, `61–80` High/Good, `81–100` Very High/Very Good.
-- Risk matrix: `likelihood (1–5) × impact (1–5)` → `1–4` Low, `5–9` Medium, `10–16` High, `17–25` Critical.
-- Risk IDs must be unique; all `requirementIds`, `deliverableIds`, `taskIds`, and `affectedMilestoneIds` references are verified against supplied Phase 4/6/8/9 IDs.
-- Infrastructure costs must be non-negative with `minAmount <= expectedAmount <= maxAmount`; `contingencyPercent` must be `0–30`.
+- Core feasibility weights (sum `100%`): Technical `35%`, Schedule `25%`, Resource `20%`, Operational `20%`.
+- Economic feasibility is excluded from the weighted total and forces `score: null` when `status === "requires_further_information"`.
+- All `considerations[]` references (`requirementIds`, `deliverableIds`, `taskIds`, `affectedMilestoneIds`) are verified strictly against supplied Phase 4/6/8/9 IDs.
+
+### `POST /api/analyze-document` (Phase 11)
+
+Validates an uploaded text-based PDF and extracts page-level text and metadata using `unpdf` (Cloudflare Workers compatible). Never logs extracted document content.
+
+**Request:** `multipart/form-data` with field `file` (`.pdf`, `application/pdf`), OR raw `application/pdf` binary body with optional `X-File-Name` header.
+
+**Limits (configurable via `wrangler.jsonc`):**
+- `MAX_PDF_BYTES`: `10485760` (10 MiB)
+- `MAX_PDF_PAGES`: `100`
+- `MAX_EXTRACTED_TEXT_CHARS`: `120000`
+- `PDF_EXTRACT_TIMEOUT_MS`: `15000`
+
+**Response `200 OK` (`success`, `partial`, or `no_extractable_text`):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "document": {
+      "fileName": "client-brief.pdf",
+      "fileSize": 12345,
+      "mimeType": "application/pdf",
+      "pageCount": 3,
+      "pagesProcessed": 3,
+      "extractionStatus": "success",
+      "requiresOcr": false,
+      "truncated": false,
+      "charCount": 420,
+      "extractedText": "[Page 1]\n...",
+      "pages": [
+        { "pageNumber": 1, "text": "...", "charCount": 140, "hasText": true }
+      ],
+      "metadata": { "title": null, "author": null, "subject": null, "creator": null, "producer": null, "creationDate": null },
+      "warnings": [],
+      "extractionDurationMs": 12.4
+    }
+  },
+  "meta": { "requestId": "...", "durationMs": 14.2 }
+}
+```
+
+**Error responses:**
+- `400 INVALID_PDF` — empty file, missing `%PDF-` signature, or corrupted/unparseable PDF structure.
+- `413 PAYLOAD_TOO_LARGE` — exceeds `MAX_PDF_BYTES`.
+- `415 UNSUPPORTED_MEDIA_TYPE` — wrong MIME type or non-`.pdf` extension.
+- `422 PASSWORD_PROTECTED_PDF` — encrypted/password-protected PDF.
+- `502 PDF_EXTRACTION_FAILED` / `504 PDF_EXTRACTION_FAILED` — unexpected extraction failure or timeout.
+
+**OCR limitation:** Text-based PDFs only. Scanned/image-only PDFs return `extractionStatus: "no_extractable_text"` with `requiresOcr: true` and an empty `extractedText` (never fabricated).
 
 ## Guidelines for Future Endpoints
 

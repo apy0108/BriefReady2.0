@@ -8,6 +8,21 @@ const TECHNOLOGY_TIMEOUT_MS = 65000;
 const TIMELINE_TIMEOUT_MS = 65000;
 const ROADMAP_TIMEOUT_MS = 65000;
 const PROJECT_ANALYSIS_TIMEOUT_MS = 75000;
+const DOCUMENT_UPLOAD_TIMEOUT_MS = 30000;
+
+/**
+ * Uploads a PDF document to `POST /api/analyze-document` for genuine page-level text extraction.
+ */
+export function analyzeDocument({ file, signal }) {
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+  return apiRequest('/api/analyze-document', {
+    method: 'POST',
+    timeoutMs: DOCUMENT_UPLOAD_TIMEOUT_MS,
+    signal,
+    body: formData,
+  });
+}
 
 /**
  * Calls the backend project classification endpoint (`POST /api/classify`).
@@ -308,6 +323,13 @@ const ERROR_GUIDANCE = Object.freeze({
   AI_UNAVAILABLE: 'The AI service is temporarily unavailable. Please retry shortly.',
   AI_TIMEOUT: 'The request took too long to complete. Please retry.',
   AI_INVALID_RESPONSE: 'The AI response could not be validated. Please retry.',
+  INVALID_PDF: 'The uploaded file is not a valid readable PDF document. Please select another PDF.',
+  PASSWORD_PROTECTED_PDF:
+    'This PDF is password-protected. Please upload an unlocked copy of the document.',
+  PDF_EXTRACTION_FAILED:
+    'Could not extract text from this PDF right now. Try again or paste the text manually.',
+  PAYLOAD_TOO_LARGE: 'The uploaded PDF exceeds the maximum allowed file size (10 MB).',
+  UNSUPPORTED_MEDIA_TYPE: 'Only PDF documents (.pdf) are supported.',
   BACKEND_UNREACHABLE:
     'The backend server is not running. Start the Worker locally with npm run dev:backend.',
   NETWORK_ERROR: 'Unable to reach the backend service. Check your connection and retry.',

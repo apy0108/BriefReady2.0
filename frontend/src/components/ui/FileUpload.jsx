@@ -9,7 +9,7 @@ function formatBytes(bytes) {
 
 /**
  * Accessible file picker and drag-and-drop input component.
- * Performs client-side selection and validation only — does NOT upload files.
+ * Supports select, drag-and-drop, replace, remove, and extraction status feedback.
  */
 export function FileUpload({
   id,
@@ -18,6 +18,9 @@ export function FileUpload({
   hint,
   error,
   selectedFile,
+  disabled = false,
+  status = 'idle',
+  statusLabel = '',
   onFileSelect,
   onFileRemove,
 }) {
@@ -80,17 +83,19 @@ export function FileUpload({
             id={inputId}
             type="file"
             accept={accept}
+            disabled={disabled}
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined}
             onChange={(event) => handleFiles(event.target.files)}
             className="sr-only"
           />
           <p className="text-xs font-medium text-slate-700">Drop a PDF here, or choose a file</p>
-          <p className="mt-1 text-[11px] text-slate-500">PDF up to 10 MB</p>
+          <p className="mt-1 text-[11px] text-slate-500">PDF up to 10 MB (text-based PDFs)</p>
           <Button
             size="sm"
             variant="secondary"
             className="mt-3"
+            disabled={disabled}
             onClick={() => inputRef.current?.click()}
           >
             Choose PDF
@@ -98,13 +103,41 @@ export function FileUpload({
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+          <input
+            ref={inputRef}
+            id={inputId}
+            type="file"
+            accept={accept}
+            disabled={disabled}
+            onChange={(event) => handleFiles(event.target.files)}
+            className="sr-only"
+          />
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-slate-900">{selectedFile.name}</p>
-            <p className="mt-0.5 text-[11px] text-slate-500">{formatBytes(selectedFile.size)}</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              {formatBytes(selectedFile.size)}
+              {statusLabel ? ` · ${statusLabel}` : ''}
+            </p>
           </div>
-          <Button size="sm" variant="ghost" onClick={onFileRemove}>
-            Remove
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {status === 'uploading' && (
+              <span
+                className="mr-1 h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-700 border-t-transparent"
+                aria-hidden="true"
+              />
+            )}
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={disabled}
+              onClick={() => inputRef.current?.click()}
+            >
+              Replace
+            </Button>
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={onFileRemove}>
+              Remove
+            </Button>
+          </div>
         </div>
       )}
 

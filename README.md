@@ -4,7 +4,7 @@ BriefReady 2.0 is an AI-powered project requirement analysis and planning platfo
 
 **Target users:** freelance developers, freelance designers, small development teams, small digital agencies, and independent consultants.
 
-> **Status:** Phase 10 complete (Gemini classification, requirements, ambiguity & traceability, scope & deliverables, technology recommendations, PERT timeline & effort estimation, dependency-aware development roadmap, and risk/feasibility/complexity/INR budget analysis across the unified `/workspace/*` workflow). PDF extraction, one-click orchestration, and report export are scheduled for Phase 11+.
+> **Status:** Phase 11 complete (Gemini classification, requirements, ambiguity & traceability, scope & deliverables, technology recommendations, PERT timeline & effort estimation, canonical dependency-aware development roadmap, complexity & feasibility analysis, and genuine text-based PDF upload/extraction via `unpdf` on Cloudflare Workers). One-click orchestration (Phase 12) and report export (Phase 13) are planned next.
 
 ## Planned Capabilities
 
@@ -31,7 +31,7 @@ When complete, BriefReady 2.0 will analyse a project description or PDF document
 | AI (Phase 3) | Google Gemini Interactions API (configurable via `GEMINI_MODEL`, default `gemini-3.5-flash-lite`) |
 | Diagrams (Phase 2) | Mermaid.js 13 (lazy-loaded, client-side, strict sanitization) |
 | Local Tooling | Wrangler 4, ESLint 9 (flat config), Prettier 3, Node test runner |
-| Future PDF Input (Phase 11) | PDF.js or compatible JS extractor |
+| PDF Extraction (Phase 11) | `unpdf` (serverless `pdf.js` build compatible with Cloudflare Workers; text-based PDFs, OCR not yet supported) |
 | Deployment | Cloudflare Pages (frontend) + Cloudflare Workers (backend) |
 
 No database is introduced in Phase 1; persistent storage will only be added when a defined feature requires it.
@@ -96,7 +96,7 @@ Never store secrets in `VITE_*` variables because Vite embeds them in client bun
 | `/workspace/technology` | Lazy | Recommended stack, alternatives, standard & advanced comparisons, complexity/feasibility/suitability scores, and optional technologies |
 | `/workspace/timeline` | Lazy | Best-case/expected/conservative durations, PERT effort breakdown, stage estimates, schedule dependencies, team scenarios, assumptions & confidence |
 | `/workspace/roadmap` | Lazy | Relative Gantt-style timeline, milestones, sequenced tasks, deliverable mapping, parallel work groups, unresolved decisions & cycle validation |
-| `/workspace/project-analysis` | Lazy | Weighted 10-factor complexity, 5-dimension feasibility, accessible `5×5` risk matrix & register, INR budget breakdown, and Phase 8/9 linkage |
+| `/workspace/project-analysis` | Lazy | Weighted 10-factor complexity, 4-dimension feasibility (plus economic feasibility status), and key feasibility considerations |
 | `/architecture` | Lazy | Client-side Mermaid.js Architecture Diagram Workspace (render, edit, validate, sanitize, zoom/pan, SVG/PNG export) |
 | `/about` | Lazy | Product overview, engineering principles, and delivery phase status |
 

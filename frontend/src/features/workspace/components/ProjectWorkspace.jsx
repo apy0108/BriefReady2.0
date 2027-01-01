@@ -8,22 +8,39 @@ import { LoadingState } from '../../../components/ui/LoadingState.jsx';
 import { Textarea } from '../../../components/ui/Textarea.jsx';
 import { useProjectWorkspace } from '../hooks/useProjectWorkspace.js';
 import { PROJECT_INPUT_LIMITS } from '../utils/projectInputValidator.js';
+import { DocumentPreviewCard } from './DocumentPreviewCard.jsx';
 
 export function ProjectWorkspace() {
   const workspace = useProjectWorkspace();
   const isAnalysing = workspace.analysisStatus === 'loading';
+  const isUploadingPdf = workspace.documentStatus === 'uploading';
+  const isBusy = isAnalysing || isUploadingPdf;
 
   const handleSubmit = (event) => {
     event.preventDefault();
     workspace.handleAnalyseProject();
   };
 
+  let pdfStatusLabel = '';
+  if (workspace.documentStatus === 'uploading') pdfStatusLabel = 'Uploading & extracting…';
+  else if (workspace.documentStatus === 'ready') pdfStatusLabel = 'Text extracted';
+  else if (workspace.documentStatus === 'warning') pdfStatusLabel = 'Review warnings below';
+  else if (workspace.documentStatus === 'error') pdfStatusLabel = 'Extraction failed';
+
+  let footerHint = 'Results open on the classification report page.';
+  if (workspace.hasUsablePdfText && workspace.description.trim()) {
+    footerHint =
+      'Analysis uses both your description and extracted PDF text (sources kept separate).';
+  } else if (workspace.hasUsablePdfText) {
+    footerHint = `Analysis will use the extracted text from ${workspace.documentResult.fileName}.`;
+  }
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="space-y-1.5">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Project Workspace</h1>
         <p className="text-sm text-slate-600">
-          Describe your project request to generate a structured classification report.
+          Enter a project description, upload a client brief PDF, or provide both to begin analysis.
         </p>
       </header>
 
@@ -44,7 +61,8 @@ export function ProjectWorkspace() {
             <div className="space-y-1.5">
               <Textarea
                 label="Project description"
-                required
+                required={!workspace.hasUsablePdfText}
+                optional={workspace.hasUsablePdfText}
                 rows={8}
                 value={workspace.description}
                 onChange={(event) => workspace.setDescription(event.target.value)}
@@ -61,37 +79,51 @@ export function ProjectWorkspace() {
               )}
             </div>
 
-            <FileUpload
-              label="Client brief (PDF)"
-              accept=".pdf,application/pdf"
-              selectedFile={workspace.pdfFile}
-              error={workspace.errors.pdfFile}
-              onFileSelect={workspace.handlePdfSelect}
-              onFileRemove={workspace.handlePdfRemove}
-            />
+            <div className="space-y-3">
+              <FileUpload
+                label="Client brief (PDF)"
+                accept=".pdf,application/pdf"
+                selectedFile={workspace.pdfFile}
+                error={workspace.errors.pdfFile}
+                disabled={isAnalysing}
+                status={workspace.documentStatus}
+                statusLabel={pdfStatusLabel}
+                onFileSelect={workspace.handlePdfSelect}
+                onFileRemove={workspace.handlePdfRemove}
+              />
+
+              {workspace.documentResult && (
+                <DocumentPreviewCard
+                  documentResult={workspace.documentResult}
+                  conflicts={workspace.sourceProvenance?.conflicts || []}
+                />
+              )}
+            </div>
           </CardBody>
 
           <CardFooter className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-h-[20px]">
-              {isAnalysing ? (
+              {isUploadingPdf ? (
+                <LoadingState label="Extracting PDF text…" />
+              ) : isAnalysing ? (
                 <LoadingState label="Classifying project…" />
               ) : (
-                <p className="text-xs text-slate-500">
-                  {workspace.pdfFile
-                    ? 'PDF text extraction will be added in a later phase; analysis uses the description above.'
-                    : 'Results open on the classification report page.'}
-                </p>
+                <p className="text-xs text-slate-500">{footerHint}</p>
               )}
             </div>
 
             <div className="flex items-center gap-2">
-              {workspace.hasContent && !isAnalysing && (
+              {workspace.hasContent && !isBusy && (
                 <Button size="sm" variant="ghost" onClick={workspace.handleResetAll}>
                   Clear
                 </Button>
               )}
-              <Button type="submit" variant="primary" disabled={isAnalysing}>
-                {isAnalysing ? 'Analysing…' : 'Analyse Project'}
+              <Button type="submit" variant="primary" disabled={isBusy}>
+                {isAnalysing
+                  ? 'Analysing…'
+                  : isUploadingPdf
+                    ? 'Extracting PDF…'
+                    : 'Analyse Project'}
               </Button>
             </div>
           </CardFooter>

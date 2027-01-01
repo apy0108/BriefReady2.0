@@ -1,6 +1,10 @@
 import { AppError, ErrorCodes } from '../utils/errors.js';
 
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+const DEFAULT_MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MiB
+const DEFAULT_MAX_PDF_PAGES = 100;
+const DEFAULT_MAX_EXTRACTED_CHARS = 120000;
+const DEFAULT_PDF_TIMEOUT_MS = 15000;
 const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_GEMINI_TIMEOUT_MS = 20000;
 const DEFAULT_GEMINI_MAX_RETRIES = 2;
@@ -56,6 +60,23 @@ export function getRuntimeConfig(env = {}) {
     version,
     allowedOrigins: parseOriginList(env.ALLOWED_ORIGINS),
     maxRequestBodyBytes: parsePositiveInt(env.MAX_REQUEST_BODY_BYTES, DEFAULT_MAX_BODY_BYTES),
+    maxPdfBytes: parsePositiveInt(env.MAX_PDF_BYTES, DEFAULT_MAX_PDF_BYTES, {
+      min: 1024,
+      max: 25 * 1024 * 1024,
+    }),
+    maxPdfPages: parsePositiveInt(env.MAX_PDF_PAGES, DEFAULT_MAX_PDF_PAGES, {
+      min: 1,
+      max: 500,
+    }),
+    maxExtractedTextChars: parsePositiveInt(
+      env.MAX_EXTRACTED_TEXT_CHARS,
+      DEFAULT_MAX_EXTRACTED_CHARS,
+      { min: 1000, max: 500000 }
+    ),
+    pdfExtractTimeoutMs: parsePositiveInt(env.PDF_EXTRACT_TIMEOUT_MS, DEFAULT_PDF_TIMEOUT_MS, {
+      min: 1000,
+      max: 60000,
+    }),
     geminiConfigured: Boolean(typeof env.GEMINI_API_KEY === 'string' && env.GEMINI_API_KEY.trim()),
     geminiModelConfigured: Boolean(typeof env.GEMINI_MODEL === 'string' && env.GEMINI_MODEL.trim()),
   });
