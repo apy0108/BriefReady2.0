@@ -231,7 +231,28 @@ describe('timelineCalculator', () => {
     );
     assert.equal(dupMetrics.effortSummary.reconciliation.duplicateTasksDeduplicated, 1);
     assert.equal(dupMetrics.effortSummary.reconciliation.balanced, true);
+    assert.equal(dupMetrics.effortSummary.reconciliation.taskCountMatches, true);
     assert.equal(dupMetrics.effortSummary.reconciliation.stageEffortSum, 40.3);
+    assert.equal(dupMetrics.effortSummary.scopeBreakdown.scopeTotalMatches, true);
+    assert.equal(dupMetrics.effortSummary.reconciliation.stageDurationSumWeeks, 3);
+    assert.equal(dupMetrics.effortSummary.reconciliation.teamScenariosConsistent, true);
+
+    // Unrequested payment integration tasks are deterministically reclassified to Conditional.
+    const unrequestedPay = structuredClone(VALID_TIMELINE);
+    unrequestedPay.taskEstimates[0].name = 'Online Payment Gateway Integration';
+    unrequestedPay.taskEstimates[0].description = 'Integrate hosted payment gateway.';
+    unrequestedPay.taskEstimates[0].scopeClassification = 'Confirmed';
+    const reclassified = calculateTimelineMetrics(
+      validateTimelineOutput(unrequestedPay, {
+        knownRequirementIds: new Set(['FR-001']),
+        knownDeliverableIds: new Set(['DEL-001']),
+        knownPhase6DepIds: new Set(['DEP-001']),
+      }),
+      { projectDescription: 'Create a website where customers browse cakes and place orders.' }
+    );
+    assert.equal(reclassified.taskEstimates[0].scopeClassification, 'Conditional');
+    assert.equal(reclassified.effortSummary.scopeBreakdown.confirmedOnlyHours, 0);
+    assert.equal(reclassified.effortSummary.scopeBreakdown.conditionalEffortHours, 40.3);
   });
 
   it('normalizes inverted overall scenario ordering monotonically', () => {

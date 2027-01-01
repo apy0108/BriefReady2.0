@@ -207,32 +207,42 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
               </div>
             </dl>
             {effortSummary.scopeBreakdown && (
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-slate-100 pt-4 text-xs sm:grid-cols-4">
-                <div>
-                  <dt className="text-slate-500">Confirmed scope</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-slate-900">
-                    {effortSummary.scopeBreakdown.confirmedScopeHours} hrs
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Conditional effort</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-amber-800">
-                    {effortSummary.scopeBreakdown.conditionalEffortHours} hrs
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Optional add-ons</dt>
-                  <dd className="mt-0.5 font-mono font-medium text-slate-700">
-                    {effortSummary.scopeBreakdown.optionalEffortHours} hrs
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Total incl. conditional</dt>
-                  <dd className="mt-0.5 font-mono font-semibold text-slate-900">
-                    {effortSummary.scopeBreakdown.totalWithConditionalHours} hrs
-                  </dd>
-                </div>
-              </dl>
+              <div className="space-y-2 border-t border-slate-100 pt-4">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:grid-cols-4">
+                  <div>
+                    <dt className="text-slate-500">Explicitly confirmed</dt>
+                    <dd className="mt-0.5 font-mono font-semibold text-slate-900">
+                      {effortSummary.scopeBreakdown.confirmedOnlyHours ??
+                        effortSummary.scopeBreakdown.confirmedScopeHours}{' '}
+                      hrs
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Directly implied</dt>
+                    <dd className="mt-0.5 font-mono font-semibold text-slate-800">
+                      {effortSummary.scopeBreakdown.directlyImpliedHours ?? 0} hrs
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Conditional effort</dt>
+                    <dd className="mt-0.5 font-mono font-semibold text-amber-800">
+                      {effortSummary.scopeBreakdown.conditionalEffortHours} hrs
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Optional effort</dt>
+                    <dd className="mt-0.5 font-mono font-medium text-slate-700">
+                      {effortSummary.scopeBreakdown.optionalEffortHours} hrs
+                    </dd>
+                  </div>
+                </dl>
+                <p className="text-[11px] text-slate-500">
+                  Directly implied work is included in the main scope estimate (
+                  {effortSummary.scopeBreakdown.confirmedScopeHours} hrs confirmed + directly
+                  implied; {effortSummary.scopeBreakdown.totalWithConditionalHours} hrs including
+                  conditional tasks).
+                </p>
+              </div>
             )}
             <div className="space-y-1.5 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-600">
               <p>
@@ -362,29 +372,39 @@ export function TimelineReport({ timelineAnalysis, projectName, embedded = false
           {stageEstimates.length === 0 ? (
             <p className="text-xs text-slate-500">No stage estimates available.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {stageEstimates.map((stage, idx) => {
-                const widthPct = Math.max(
-                  6,
-                  Math.round((Number(stage.effortHours || 0) / maxStageHours) * 100)
-                );
-                return (
-                  <li key={`${stage.stageName}-${idx}`} className="space-y-2 py-3.5 first:pt-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-slate-900">{stage.stageName}</span>
-                      <span className="font-mono text-slate-600">
-                        {formatDuration(stage.duration, stage.unit)} · {stage.effortHours} hrs
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded bg-slate-100" aria-hidden="true">
-                      <div className="h-2 rounded bg-slate-700" style={{ width: `${widthPct}%` }} />
-                    </div>
-                    <p className="text-xs leading-5 text-slate-600">{stage.explanation}</p>
-                    <RefTags ids={stage.taskIds} label="Tasks" />
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              <ul className="divide-y divide-slate-100">
+                {stageEstimates.map((stage, idx) => {
+                  const widthPct = Math.max(
+                    6,
+                    Math.round((Number(stage.effortHours || 0) / maxStageHours) * 100)
+                  );
+                  return (
+                    <li key={`${stage.stageName}-${idx}`} className="space-y-2 py-3.5 first:pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-slate-900">{stage.stageName}</span>
+                        <span className="font-mono text-slate-600">
+                          {formatDuration(stage.duration, stage.unit)} · {stage.effortHours} hrs
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded bg-slate-100" aria-hidden="true">
+                        <div
+                          className="h-2 rounded bg-slate-700"
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      </div>
+                      <p className="text-xs leading-5 text-slate-600">{stage.explanation}</p>
+                      <RefTags ids={stage.taskIds} label="Tasks" />
+                    </li>
+                  );
+                })}
+              </ul>
+              {effortSummary.reconciliation?.stageDurationExplanation && (
+                <p className="mt-3 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
+                  {effortSummary.reconciliation.stageDurationExplanation}
+                </p>
+              )}
+            </>
           )}
         </CollapsibleSection>
 

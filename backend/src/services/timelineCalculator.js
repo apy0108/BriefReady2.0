@@ -90,15 +90,39 @@ function reconcileStageAllocations(tasks, rawStages) {
   };
 }
 
+const EXPLICIT_PAYMENT_REGEX =
+  /\b(pay|payment|payments|checkout|stripe|razorpay|paypal|upi|credit card|debit card|billing|invoice|subscription)\b/i;
+const PAYMENT_TASK_REGEX = /\b(payment|gateway|checkout|stripe|razorpay|paypal)\b/i;
+
 /**
- * Deterministically derives task PERT effort, confirmed/conditional/optional scope totals,
- * deduplicated stage rollups, effort-vs-duration reconciliation, and scenario ordering.
+ * Deterministically derives task PERT effort, confirmed/implied/conditional/optional scope totals,
+ * deduplicated stage rollups, stage-duration vs calendar reconciliation, and scenario ordering.
  */
-export function calculateTimelineMetrics(validated) {
+export function calculateTimelineMetrics(validated, { projectDescription = '' } = {}) {
+  const hasExplicitPayment =
+    typeof projectDescription === 'string' && projectDescription.trim().length > 0
+      ? EXPLICIT_PAYMENT_REGEX.test(projectDescription)
+      : true;
+
   const tasks = validated.taskEstimates.map((task) => {
     const pertHours = calculatePertHours(task.minimumHours, task.estimatedHours, task.maximumHours);
+    let scopeClassification = task.scopeClassification;
+    let scopeNote = task.scopeNote || '';
+    // Do not allow unrequested payment integration tasks to remain classified as Confirmed.
+    if (
+      !hasExplicitPayment &&
+      scopeClassification === 'Confirmed' &&
+      PAYMENT_TASK_REGEX.test(`${task.name} ${task.description}`)
+    ) {
+      scopeClassification = 'Conditional';
+      scopeNote = scopeNote
+        ? `${scopeNote} (Reclassified to Conditional: payment was not explicitly stated in the original project description.)`
+        : 'Reclassified to Conditional: payment functionality was not explicitly stated in the original project description; provider selection remains pending.';
+    }
     return {
       ...task,
+      scopeClassification,
+      scopeNote,
       estimatedHours: pertHours,
       pertApplied: true,
     };
@@ -148,6 +172,11 @@ export function calculateTimelineMetrics(validated) {
     stageEstimates.reduce((sum, stage) => sum + stage.effortHours, 0)
   );
   const roundingDifferenceHours = roundToOne(stageEffortSum - totalPersonHours);
+  const allocatedTaskCount = stageEstimates.reduce((sum, stage) => sum + stage.taskIds.length, 0);
+  const scopeCategorySum = roundToOne(
+    confirmedOnlyHours + directlyImpliedHours + conditionalEffortHours + optionalEffortHours
+  );
+  const scopeTotalMatches = Math.abs(scopeCategorySum - totalPersonHours) <= 0.3;
 
   // Ensure overall scenario durations remain monotonically ordered in working days.
   const bestDays = durationToWorkingDays(
@@ -189,6 +218,53 @@ export function calculateTimelineMetrics(validated) {
   const expectedCalendarWeeks = roundToOne(finalExpectedDays / daysPerWeek);
   const scheduleBufferWeeks = roundToOne(Math.max(0, expectedCalendarWeeks - directEffortWeeks));
 
+  // Reconcile sum of displayed stage durations against overall expected calendar duration.
+  const stageDurationSumWeeks = roundToOne(
+    stageEstimates.reduce(
+      (sum, stage) => sum + durationToWorkingDays(stage.duration, stage.unit) / daysPerWeek,
+      0
+    )
+  );
+  const stageDurationDiffWeeks = roundToOne(stageDurationSumWeeks - expectedCalendarWeeks);
+  const hasStageOverlap = stageDurationDiffWeeks > 0.1;
+  const sequentialStagesAligned = Math.abs(stageDurationDiffWeeks) <= 0.2;
+  const overlappingStageNames = hasStageOverlap
+    ? stageEstimates
+        .filter((s, idx) => idx > 0 && s.dependencies.length === 0)
+        .map((s) => s.stageName)
+    : [];
+
+  let stageDurationExplanation;
+  if (hasStageOverlap) {
+    const overlapNote =
+      overlappingStageNames.length > 0
+        ? ` (${overlappingStageNames.join(', ')} can overlap with preceding work.)`
+        : ' (Independent activities overlap in parallel.)';
+    stageDurationExplanation = `Displayed stage durations sum to ${stageDurationSumWeeks} weeks, which is ${stageDurationDiffWeeks} weeks longer than the ${expectedCalendarWeeks}-week expected calendar duration because stages overlap in parallel.${overlapNote}`;
+  } else if (stageDurationDiffWeeks < -0.1) {
+    stageDurationExplanation = `Displayed stage durations sum to ${stageDurationSumWeeks} weeks, while expected calendar duration is ${expectedCalendarWeeks} weeks (includes ${roundToOne(Math.abs(stageDurationDiffWeeks))} weeks of buffer/waiting time between stages).`;
+  } else {
+    stageDurationExplanation = `Displayed stage durations sum to ${stageDurationSumWeeks} weeks, matching the ${expectedCalendarWeeks}-week expected calendar duration.`;
+  }
+
+  // Validate team scenarios monotonically (larger team should not produce a longer duration).
+  const sortedTeamScenarios = [...validated.teamScenarios].sort((a, b) => a.teamSize - b.teamSize);
+  let teamScenariosConsistent = true;
+  for (let i = 1; i < sortedTeamScenarios.length; i += 1) {
+    const prevDays = durationToWorkingDays(
+      sortedTeamScenarios[i - 1].duration,
+      sortedTeamScenarios[i - 1].unit
+    );
+    const currDays = durationToWorkingDays(
+      sortedTeamScenarios[i].duration,
+      sortedTeamScenarios[i].unit
+    );
+    if (currDays > prevDays) {
+      teamScenariosConsistent = false;
+      break;
+    }
+  }
+
   const reconciliationExplanation =
     scheduleBufferWeeks > 0.1
       ? `${totalPersonHours} person-hours at ${developerHoursPerWeek} hrs/week equals ~${directEffortWeeks} weeks of direct hands-on effort. The ${expectedCalendarWeeks}-week calendar estimate includes ~${scheduleBufferWeeks} weeks for sequential task dependencies, client decision/feedback turnaround, external waiting periods, and integration buffer.`
@@ -211,6 +287,9 @@ export function calculateTimelineMetrics(validated) {
         conditionalEffortHours,
         optionalEffortHours,
         totalWithConditionalHours,
+        scopeCategorySum,
+        scopeTotalMatches,
+        includesDirectlyImpliedInMainEstimate: true,
       },
       reconciliation: {
         developerHoursPerWeek,
@@ -219,10 +298,19 @@ export function calculateTimelineMetrics(validated) {
         scheduleBufferWeeks,
         taskEffortSum: totalPersonHours,
         stageEffortSum,
+        allocatedTaskCount,
+        taskCountMatches: allocatedTaskCount === tasks.length,
         roundingDifferenceHours,
         balanced: Math.abs(roundingDifferenceHours) <= 0.5,
         duplicateTasksDeduplicated: duplicateTaskIds.length,
         unallocatedTasksReassigned: unallocatedTaskIds.length,
+        stageDurationSumWeeks,
+        stageDurationDiffWeeks,
+        hasStageOverlap,
+        sequentialStagesAligned,
+        overlappingStageNames,
+        stageDurationExplanation,
+        teamScenariosConsistent,
         explanation: reconciliationExplanation,
         roundingNote:
           'Task PERT hours and stage subtotals are rounded to 1 decimal place (0.1 hr). Small differences (≤0.5 hr) reflect rounding only.',

@@ -73,7 +73,9 @@ export async function estimateProjectTimeline({
     knownPhase6DepIds: phase6DepIds,
   });
 
-  const timelineAnalysis = calculateTimelineMetrics(validated);
+  const timelineAnalysis = calculateTimelineMetrics(validated, {
+    projectDescription,
+  });
 
   return {
     timelineAnalysis,
