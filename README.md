@@ -1,4 +1,4 @@
-# BriefReady 2.0
+# BriefReady 2.0 live  demo  link :- https://briefready-8oc.pages.dev/
 
 BriefReady 2.0 is an AI-powered project requirement analysis and planning platform designed to convert vague client project requests into structured, actionable project briefs.
 
