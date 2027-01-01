@@ -6,12 +6,14 @@ export class ApiError extends Error {
     message = 'Request failed',
     status = 0,
     requestId = null,
+    elapsedMs = null,
   }) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.status = status;
     this.requestId = requestId;
+    this.elapsedMs = elapsedMs;
   }
 }
 
@@ -82,6 +84,7 @@ export async function apiRequest(path, options = {}) {
         message: payload?.error?.message || `Unexpected response (${response.status})`,
         status: response.status,
         requestId: responseRequestId,
+        elapsedMs,
       });
     }
 
@@ -101,18 +104,22 @@ export async function apiRequest(path, options = {}) {
       throw error;
     }
     if (timedOut) {
+      const elapsedMs = Math.round((performance.now() - startedAt) * 100) / 100;
       throw new ApiError({
         code: 'TIMEOUT',
-        message: `Request timed out after ${timeoutMs} ms.`,
+        message: `Backend service did not respond within ${Math.round(timeoutMs / 1000)}s.`,
         status: 0,
         requestId,
+        elapsedMs,
       });
     }
+    const elapsedMs = Math.round((performance.now() - startedAt) * 100) / 100;
     throw new ApiError({
       code: 'NETWORK_ERROR',
-      message: 'Unable to reach the backend service.',
+      message: 'Network connection was interrupted before receiving a response.',
       status: 0,
       requestId,
+      elapsedMs,
     });
   } finally {
     clearTimeout(timerId);

@@ -7,6 +7,7 @@ const DEFAULT_MAX_EXTRACTED_CHARS = 120000;
 const DEFAULT_PDF_TIMEOUT_MS = 15000;
 const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const DEFAULT_GEMINI_TIMEOUT_MS = 20000;
+const DEFAULT_GEMINI_TOTAL_TIMEOUT_MS = 50000;
 const DEFAULT_GEMINI_MAX_RETRIES = 2;
 const VALID_ENVIRONMENTS = new Set(['development', 'staging', 'production', 'test']);
 
@@ -133,6 +134,10 @@ export function getGeminiConfig(env = {}) {
     timeoutMs: parsePositiveInt(env.GEMINI_TIMEOUT_MS, DEFAULT_GEMINI_TIMEOUT_MS, {
       min: 1000,
       max: 60000,
+    }),
+    totalTimeoutMs: parsePositiveInt(env.GEMINI_TOTAL_TIMEOUT_MS, DEFAULT_GEMINI_TOTAL_TIMEOUT_MS, {
+      min: 5000,
+      max: 90000,
     }),
     maxRetries: parseNonNegativeInt(env.GEMINI_MAX_RETRIES, DEFAULT_GEMINI_MAX_RETRIES, {
       max: 3,

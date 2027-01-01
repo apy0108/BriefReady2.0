@@ -1,15 +1,17 @@
 import { apiRequest } from './apiClient.js';
 
-const CLASSIFY_TIMEOUT_MS = 35000;
-const REQUIREMENTS_TIMEOUT_MS = 45000;
-const AMBIGUITIES_TIMEOUT_MS = 45000;
-const SCOPE_TIMEOUT_MS = 55000;
+// All AI endpoint timeouts exceed the backend's 50s total retry budget (GEMINI_TOTAL_TIMEOUT_MS)
+// so backend retry/timeout classification completes before the frontend aborts prematurely.
+const CLASSIFY_TIMEOUT_MS = 60000;
+const REQUIREMENTS_TIMEOUT_MS = 60000;
+const AMBIGUITIES_TIMEOUT_MS = 60000;
+const SCOPE_TIMEOUT_MS = 65000;
 const TECHNOLOGY_TIMEOUT_MS = 65000;
 const TIMELINE_TIMEOUT_MS = 65000;
 const ROADMAP_TIMEOUT_MS = 65000;
 const PROJECT_ANALYSIS_TIMEOUT_MS = 75000;
 const DOCUMENT_UPLOAD_TIMEOUT_MS = 30000;
-const ARCHITECTURE_TIMEOUT_MS = 45000;
+const ARCHITECTURE_TIMEOUT_MS = 60000;
 
 /**
  * Generates a project-specific Mermaid.js architecture diagram (`POST /api/generate-architecture`).
@@ -359,10 +361,10 @@ const ERROR_GUIDANCE = Object.freeze({
     'The configured Gemini model was not found. Verify GEMINI_MODEL on the backend (e.g., gemini-3.5-flash-lite).',
   AI_AUTH_ERROR:
     'The server could not authenticate with the AI provider. Check backend API key settings.',
-  AI_QUOTA_EXCEEDED: 'The AI provider quota is currently exhausted. Try again later.',
-  AI_RATE_LIMIT: 'Too many requests right now. Wait a few seconds and retry.',
-  AI_UNAVAILABLE: 'The AI service is temporarily unavailable. Please retry shortly.',
-  AI_TIMEOUT: 'The request took too long to complete. Please retry.',
+  AI_QUOTA_EXCEEDED: 'API quota exceeded for the Gemini provider. Try again later.',
+  AI_RATE_LIMIT: 'API rate limit reached. Wait a few seconds and retry.',
+  AI_UNAVAILABLE: 'Gemini provider is temporarily unavailable. Please retry shortly.',
+  AI_TIMEOUT: 'Request exceeded the configured Gemini processing time. Please retry.',
   AI_INVALID_RESPONSE: 'The AI response could not be validated. Please retry.',
   INVALID_PDF: 'The uploaded file is not a valid readable PDF document. Please select another PDF.',
   PASSWORD_PROTECTED_PDF:
@@ -373,8 +375,9 @@ const ERROR_GUIDANCE = Object.freeze({
   UNSUPPORTED_MEDIA_TYPE: 'Only PDF documents (.pdf) are supported.',
   BACKEND_UNREACHABLE:
     'The backend server is not running. Start the Worker locally with npm run dev:backend.',
-  NETWORK_ERROR: 'Unable to reach the backend service. Check your connection and retry.',
-  TIMEOUT: 'The request timed out before receiving a response. Please retry.',
+  NETWORK_ERROR: 'Network connection was interrupted while contacting the backend. Please retry.',
+  TIMEOUT:
+    'Backend service timed out before responding. Confirm the backend server is healthy and retry.',
 });
 
 export function formatAnalysisError(error) {
@@ -383,5 +386,6 @@ export function formatAnalysisError(error) {
     code,
     message: ERROR_GUIDANCE[code] || error?.message || 'Unable to complete AI analysis right now.',
     requestId: error?.requestId || null,
+    elapsedMs: error?.elapsedMs ?? null,
   };
 }

@@ -3,6 +3,8 @@ import { AppError, ErrorCodes } from '../utils/errors.js';
 const TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
 const BASE_RETRY_DELAY_MS = 350;
 const MAX_RETRY_DELAY_MS = 4000;
+const MIN_ATTEMPT_BUDGET_MS = 3000;
+const DEFAULT_TOTAL_TIMEOUT_MS = 50000;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -47,13 +49,13 @@ function mapProviderError(status, rawBodyText = '') {
     if (lower.includes('quota') || lower.includes('exhausted') || lower.includes('billing')) {
       return new AppError(
         ErrorCodes.AI_QUOTA_EXCEEDED,
-        'AI provider quota has been exceeded. Please try again later.',
+        'API quota exceeded for the Gemini provider. Try again later.',
         429
       );
     }
     return new AppError(
       ErrorCodes.AI_RATE_LIMIT,
-      'AI provider rate limit reached. Please wait briefly and retry.',
+      'API rate limit reached. Wait a few seconds and retry.',
       429
     );
   }
@@ -77,7 +79,7 @@ function mapProviderError(status, rawBodyText = '') {
   if (status === 500 || status === 502 || status === 503 || status === 504) {
     return new AppError(
       ErrorCodes.AI_UNAVAILABLE,
-      'AI service is temporarily unavailable. Please retry in a moment.',
+      'Gemini provider is temporarily unavailable. Please retry shortly.',
       503
     );
   }
@@ -187,16 +189,31 @@ export async function generateStructuredJson({
   });
 
   const maxAttempts = geminiConfig.maxRetries + 1;
+  const totalBudgetMs = Math.max(
+    geminiConfig.timeoutMs,
+    geminiConfig.totalTimeoutMs || DEFAULT_TOTAL_TIMEOUT_MS
+  );
   let lastError = null;
   const startedAt = performance.now();
 
+  const remainingBudgetMs = () =>
+    Math.max(0, Math.round(totalBudgetMs - (performance.now() - startedAt)));
+
+  const canAffordRetry = (attemptIndex, delayMs) =>
+    attemptIndex < maxAttempts - 1 && remainingBudgetMs() - delayMs >= MIN_ATTEMPT_BUDGET_MS;
+
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const attemptBudgetMs = Math.min(geminiConfig.timeoutMs, remainingBudgetMs());
+    if (attemptBudgetMs < 500) {
+      break;
+    }
+
     const controller = new AbortController();
     let timedOut = false;
     const timeoutId = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, geminiConfig.timeoutMs);
+    }, attemptBudgetMs);
 
     try {
       const response = await fetchImpl(geminiConfig.endpointUrl, {
@@ -212,18 +229,22 @@ export async function generateStructuredJson({
       if (!response.ok) {
         const errorText = await response.text().catch(() => '');
         const mappedError = mapProviderError(response.status, errorText);
-        const canRetry = TRANSIENT_STATUSES.has(response.status) && attempt < maxAttempts - 1;
+        const delayMs = computeBackoffMs(attempt, response.headers.get('retry-after'));
+        const canRetry =
+          TRANSIENT_STATUSES.has(response.status) && canAffordRetry(attempt, delayMs);
 
         logger?.warn('gemini.request_failed', {
           attempt: attempt + 1,
           providerStatus: response.status,
           errorCode: mappedError.code,
+          elapsedMs: Math.round(performance.now() - startedAt),
           retrying: canRetry,
+          retryDelayMs: canRetry ? delayMs : 0,
         });
 
         if (canRetry) {
           lastError = mappedError;
-          await sleep(computeBackoffMs(attempt, response.headers.get('retry-after')));
+          await sleep(delayMs);
           continue;
         }
         throw mappedError;
@@ -265,35 +286,48 @@ export async function generateStructuredJson({
       }
 
       if (timedOut || error?.name === 'AbortError') {
+        const elapsedMs = Math.round(performance.now() - startedAt);
         const timeoutError = new AppError(
           ErrorCodes.AI_TIMEOUT,
-          'AI analysis request timed out. Please retry.',
+          'Request exceeded the configured Gemini processing time. Please retry.',
           504
         );
-        if (attempt < maxAttempts - 1) {
+        const delayMs = computeBackoffMs(attempt);
+        if (canAffordRetry(attempt, delayMs)) {
           lastError = timeoutError;
           logger?.warn('gemini.request_timeout', {
             attempt: attempt + 1,
+            attemptBudgetMs,
+            elapsedMs,
             retrying: true,
           });
-          await sleep(computeBackoffMs(attempt));
+          await sleep(delayMs);
           continue;
         }
+        logger?.warn('gemini.request_timeout', {
+          attempt: attempt + 1,
+          attemptBudgetMs,
+          elapsedMs,
+          retrying: false,
+        });
         throw timeoutError;
       }
 
+      const elapsedMs = Math.round(performance.now() - startedAt);
       const networkError = new AppError(
         ErrorCodes.AI_UNAVAILABLE,
-        'Unable to reach the AI provider service. Please retry.',
+        'Gemini provider is temporarily unavailable. Please retry shortly.',
         503
       );
-      if (attempt < maxAttempts - 1) {
+      const delayMs = computeBackoffMs(attempt);
+      if (canAffordRetry(attempt, delayMs)) {
         lastError = networkError;
         logger?.warn('gemini.network_error', {
           attempt: attempt + 1,
+          elapsedMs,
           retrying: true,
         });
-        await sleep(computeBackoffMs(attempt));
+        await sleep(delayMs);
         continue;
       }
       throw networkError;
@@ -304,6 +338,10 @@ export async function generateStructuredJson({
 
   throw (
     lastError ||
-    new AppError(ErrorCodes.AI_UNAVAILABLE, 'AI service is temporarily unavailable.', 503)
+    new AppError(
+      ErrorCodes.AI_TIMEOUT,
+      'Request exceeded the configured Gemini processing time. Please retry.',
+      504
+    )
   );
 }
