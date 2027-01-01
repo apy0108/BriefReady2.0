@@ -525,6 +525,34 @@ Validates an uploaded text-based PDF and extracts page-level text and metadata u
 
 **OCR limitation:** Text-based PDFs only. Scanned/image-only PDFs return `extractionStatus: "no_extractable_text"` with `requiresOcr: true` and an empty `extractedText` (never fabricated).
 
+### `POST /api/generate-architecture` (Phase 13)
+
+Generates a project-specific Mermaid.js architecture diagram strictly grounded in the supplied project description, requirements, scope, recommended stack, and roadmap. Returns `status: "insufficient_information"` instead of fabricating boilerplate when technical details are insufficient.
+
+**Request body:** `{ projectName?, projectDescription, classification?, requirements?, scopeAnalysis?, technologyAnalysis?, roadmapAnalysis? }`
+
+**Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "architecture": {
+      "status": "generated",
+      "title": "System Architecture",
+      "summary": "...",
+      "mermaidSource": "flowchart TD\n  ...",
+      "components": [{ "name": "", "role": "", "technology": "", "relatedRequirementIds": [] }],
+      "notes": [],
+      "generatedAt": "2027-01-01T00:00:00.000Z"
+    }
+  },
+  "meta": { "requestId": "...", "durationMs": 0, "model": "gemini-3.5-flash-lite", "providerLatencyMs": 0 }
+}
+```
+
+**Security validation:** Rejects `%%{init}` directives, `<script>`/`<iframe>`/`<foreignObject>`, inline `on*=` attributes, `javascript:` URIs, and `click` callbacks, matching Phase 2's client-side `diagramValidator.js`.
+
 ## Guidelines for Future Endpoints
 
 1. Parse JSON request bodies via `readJsonWithLimit(request, config.maxRequestBodyBytes)`.

@@ -25,20 +25,14 @@ describe('analysisSections registry', () => {
         'timeline',
         'roadmap',
         'project-analysis',
+        'report',
       ]
     );
     assert.equal(
       ANALYSIS_SECTIONS.every((s) => s.implemented === true),
       true
     );
-    assert.equal(
-      FUTURE_ANALYSIS_SECTIONS.every((s) => s.implemented === false),
-      true
-    );
-    assert.deepEqual(
-      FUTURE_ANALYSIS_SECTIONS.map((s) => s.phase),
-      [11, 13]
-    );
+    assert.deepEqual(FUTURE_ANALYSIS_SECTIONS, []);
   });
 
   it('resolves routes accurately including classification, timeline, roadmap, project-analysis, and trailing slashes', () => {
@@ -61,7 +55,8 @@ describe('analysisSections registry', () => {
     assert.equal(getNextSection('technology')?.id, 'timeline');
     assert.equal(getNextSection('timeline')?.id, 'roadmap');
     assert.equal(getNextSection('roadmap')?.id, 'project-analysis');
-    assert.equal(getNextSection('project-analysis'), null);
+    assert.equal(getNextSection('project-analysis')?.id, 'report');
+    assert.equal(getNextSection('report'), null);
     assert.equal(getNextSection('nonexistent'), null);
   });
 
@@ -105,9 +100,9 @@ describe('analysisSections registry', () => {
 
   it('derives section statuses and checks dependency readiness', () => {
     const reqSection = ANALYSIS_SECTIONS.find((s) => s.id === 'requirements');
-    const futureSection = FUTURE_ANALYSIS_SECTIONS[0];
+    const mockFuture = { id: 'future', implemented: false, stageKey: 'future' };
 
-    assert.equal(deriveSectionStatus(futureSection, {}, false), 'not_implemented');
+    assert.equal(deriveSectionStatus(mockFuture, {}, false), 'not_implemented');
     assert.equal(deriveSectionStatus(reqSection, {}, false), 'pending');
     assert.equal(deriveSectionStatus(reqSection, {}, true), 'completed');
     assert.equal(

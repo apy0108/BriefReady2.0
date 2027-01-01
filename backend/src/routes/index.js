@@ -8,6 +8,7 @@ import { handleAnalyzeScope } from './analyzeScope.js';
 import { handleEstimateTimeline } from './analyzeTimeline.js';
 import { handleClassify } from './classify.js';
 import { handleRecommendTechnology } from './compareTechnologyStacks.js';
+import { handleGenerateArchitecture } from './generateArchitecture.js';
 import { handleHealthCheck } from './health.js';
 
 /**
@@ -73,6 +74,12 @@ const ROUTES = new Map([
     '/api/analyze-document',
     {
       POST: handleAnalyzeDocument,
+    },
+  ],
+  [
+    '/api/generate-architecture',
+    {
+      POST: handleGenerateArchitecture,
     },
   ],
 ]);

@@ -15,9 +15,9 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 | Phase 8 | Timeline and Effort Estimation | Complete |
 | Phase 9 | Development Roadmap Generation | Complete |
 | Phase 10 | Complexity and Feasibility Analysis (budget & risk register removed) | Complete |
-| Phase 11 | PDF Upload and Document Analysis | Complete (awaiting review) |
-| Phase 12 | One-Click Analysis Orchestration | Planned |
-| Phase 13 | Editable Reports, Export, and WhatsApp Sharing | Planned |
+| Phase 11 | PDF Upload and Document Analysis | Complete |
+| Phase 12 | One-Click Analysis Orchestration | Skipped (intentionally rolled back) |
+| Phase 13 | Editable Reports, Export, and WhatsApp Sharing | Complete (awaiting review) |
 | Phase 14 | Testing, Performance Optimisation, and Deployment | Planned |
 
 ## Phase Details
@@ -101,10 +101,15 @@ BriefReady 2.0 is built incrementally in clearly scoped phases. Each phase must 
 - Verified with 97 unit & genuine ISO 32000 PDF binary tests.
 
 ### Phase 12 — One-Click Analysis Orchestration
-- Single-button end-to-end execution combining sequential dependencies and parallel independent analysis modules to minimize total latency.
+- Intentionally skipped per project decision (rolled back to `2988efa` prior to Phase 13).
 
-### Phase 13 — Editable Reports, Export, and WhatsApp Sharing
-- Editable structured project report, clean export options, and WhatsApp-ready sharing summary.
+### Phase 13 — Editable Project Report, Architecture Diagram, PDF Export, and WhatsApp Sharing (Current)
+- Project-specific Mermaid architecture generation (`POST /api/generate-architecture`) reusing `geminiProvider.js` and strict Phase 2 security rules, with `insufficient_information` fallback.
+- Consolidated 14-section `/workspace/report` page built directly from existing Phases 3–11 results (`reportBuilder.js`, zero extra AI calls, zero budget/risk register).
+- Editable sections with isolated `localStorage` `userOverrides` (`reportStorage.js`), unsaved-changes guard, **Restore Original**, and **Restore Report**.
+- Embeds Phase 2 `DiagramRenderer`, `DiagramEditor` (`Drawer`), and SVG/PNG exporters directly into Section 13.
+- Dedicated print/PDF layout (`ProjectReportPrintDocument.jsx`) with cover page, table of contents, readable tables, and landscape SVG architecture page.
+- Safe WhatsApp sharing modal (`ReportShareModal.jsx`) via official `https://wa.me/?text=...` and Web Share API fallback (no unprotected public report links).
 
 ### Phase 14 — Testing, Performance Optimisation, and Deployment
 - End-to-end verification, latency profiling, bundle audits, Cloudflare Pages & Workers production deployment, and secret configuration.

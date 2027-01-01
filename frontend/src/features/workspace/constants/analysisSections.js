@@ -136,32 +136,24 @@ export const ANALYSIS_SECTIONS = Object.freeze([
     implemented: true,
     viewMode: 'project-analysis',
   },
+  {
+    id: 'report',
+    label: 'Project Report',
+    shortLabel: 'Report',
+    route: '/workspace/report',
+    phase: 13,
+    stageKey: 'projectAnalysis',
+    dependsOn: [],
+    implemented: true,
+    viewMode: 'report',
+  },
 ]);
 
 /**
  * Planned sections reserved for future phases.
  * Kept separate from active navigation so unfinished features are never exposed as functional.
  */
-export const FUTURE_ANALYSIS_SECTIONS = Object.freeze([
-  {
-    id: 'pdf',
-    label: 'PDF Document Analysis',
-    route: '/workspace/pdf',
-    phase: 11,
-    stageKey: 'pdf',
-    dependsOn: [],
-    implemented: false,
-  },
-  {
-    id: 'report',
-    label: 'Final Project Report',
-    route: '/workspace/report',
-    phase: 13,
-    stageKey: 'report',
-    dependsOn: ['classification', 'requirements', 'ambiguities', 'scope', 'technology'],
-    implemented: false,
-  },
-]);
+export const FUTURE_ANALYSIS_SECTIONS = Object.freeze([]);
 
 export function getSectionById(sectionId) {
   return ANALYSIS_SECTIONS.find((section) => section.id === sectionId) || null;

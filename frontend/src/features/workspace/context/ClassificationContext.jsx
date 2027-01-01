@@ -61,6 +61,7 @@ function loadPersistedWorkspace() {
       timelineResult: parsed.timelineResult || null,
       roadmapResult: parsed.roadmapResult || null,
       projectAnalysisResult: parsed.projectAnalysisResult || null,
+      architectureResult: parsed.architectureResult || null,
       stageStates: restoredStages,
     };
   } catch {
@@ -109,6 +110,9 @@ export function ClassificationProvider({ children }) {
   const [projectAnalysisResult, setProjectAnalysisResult] = useState(
     () => initial?.projectAnalysisResult || null
   );
+  const [architectureResult, setArchitectureResult] = useState(
+    () => initial?.architectureResult || null
+  );
   const [stageStates, setStageStates] = useState(
     () => initial?.stageStates || createEmptyStageStates()
   );
@@ -128,6 +132,7 @@ export function ClassificationProvider({ children }) {
     timelineResult: initial?.timelineResult || null,
     roadmapResult: initial?.roadmapResult || null,
     projectAnalysisResult: initial?.projectAnalysisResult || null,
+    architectureResult: initial?.architectureResult || null,
     stageStates: initial?.stageStates || createEmptyStageStates(),
   });
 
@@ -145,6 +150,7 @@ export function ClassificationProvider({ children }) {
       timelineResult,
       roadmapResult,
       projectAnalysisResult,
+      architectureResult,
       stageStates,
     };
   }, [
@@ -156,6 +162,7 @@ export function ClassificationProvider({ children }) {
     timelineResult,
     roadmapResult,
     projectAnalysisResult,
+    architectureResult,
     stageStates,
   ]);
 
@@ -168,7 +175,8 @@ export function ClassificationProvider({ children }) {
       !technologyResult &&
       !timelineResult &&
       !roadmapResult &&
-      !projectAnalysisResult
+      !projectAnalysisResult &&
+      !architectureResult
     ) {
       clearPersistedWorkspace();
       return;
@@ -182,6 +190,7 @@ export function ClassificationProvider({ children }) {
       timelineResult,
       roadmapResult,
       projectAnalysisResult,
+      architectureResult,
       stageStates,
     });
   }, [
@@ -193,6 +202,7 @@ export function ClassificationProvider({ children }) {
     timelineResult,
     roadmapResult,
     projectAnalysisResult,
+    architectureResult,
     stageStates,
   ]);
 
@@ -270,6 +280,7 @@ export function ClassificationProvider({ children }) {
       setTimelineResult(null);
       setRoadmapResult(null);
       setProjectAnalysisResult(null);
+      setArchitectureResult(null);
       snapshotRef.current.requirementsResult = null;
       snapshotRef.current.ambiguityResult = null;
       snapshotRef.current.scopeResult = null;
@@ -277,6 +288,7 @@ export function ClassificationProvider({ children }) {
       snapshotRef.current.timelineResult = null;
       snapshotRef.current.roadmapResult = null;
       snapshotRef.current.projectAnalysisResult = null;
+      snapshotRef.current.architectureResult = null;
 
       const fresh = createEmptyStageStates();
       fresh.classification = { status: 'completed', error: null, updatedAt: now };
@@ -302,6 +314,7 @@ export function ClassificationProvider({ children }) {
       timelineResult: null,
       roadmapResult: null,
       projectAnalysisResult: null,
+      architectureResult: null,
       stageStates: createEmptyStageStates(),
     };
     setSessionResult(null);
@@ -312,6 +325,7 @@ export function ClassificationProvider({ children }) {
     setTimelineResult(null);
     setRoadmapResult(null);
     setProjectAnalysisResult(null);
+    setArchitectureResult(null);
     setStageStates(createEmptyStageStates());
     setWorkflowState({ running: false, activeStage: null, failedStage: null });
     clearPersistedWorkspace();
@@ -483,6 +497,16 @@ export function ClassificationProvider({ children }) {
     setProjectAnalysisResult(null);
     updateStageState('projectAnalysis', { status: 'idle', error: null, updatedAt: null });
   }, [updateStageState]);
+
+  const saveArchitectureResult = useCallback((arch) => {
+    snapshotRef.current.architectureResult = arch || null;
+    setArchitectureResult(arch || null);
+  }, []);
+
+  const clearArchitectureResult = useCallback(() => {
+    snapshotRef.current.architectureResult = null;
+    setArchitectureResult(null);
+  }, []);
 
   /**
    * Executes a single analysis stage using the shared API boundary.
@@ -909,6 +933,7 @@ export function ClassificationProvider({ children }) {
       timelineResult,
       roadmapResult,
       projectAnalysisResult,
+      architectureResult,
       stageStates,
       workflowState,
       saveClassificationResult,
@@ -927,6 +952,8 @@ export function ClassificationProvider({ children }) {
       clearRoadmapResult,
       saveProjectAnalysisResult,
       clearProjectAnalysisResult,
+      saveArchitectureResult,
+      clearArchitectureResult,
       runStage,
       runSequentialWorkflow,
       retryStage,
@@ -941,6 +968,7 @@ export function ClassificationProvider({ children }) {
       timelineResult,
       roadmapResult,
       projectAnalysisResult,
+      architectureResult,
       stageStates,
       workflowState,
       saveClassificationResult,
@@ -959,6 +987,8 @@ export function ClassificationProvider({ children }) {
       clearRoadmapResult,
       saveProjectAnalysisResult,
       clearProjectAnalysisResult,
+      saveArchitectureResult,
+      clearArchitectureResult,
       runStage,
       runSequentialWorkflow,
       retryStage,

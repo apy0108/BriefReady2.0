@@ -4,7 +4,7 @@ BriefReady 2.0 is an AI-powered project requirement analysis and planning platfo
 
 **Target users:** freelance developers, freelance designers, small development teams, small digital agencies, and independent consultants.
 
-> **Status:** Phase 11 complete (Gemini classification, requirements, ambiguity & traceability, scope & deliverables, technology recommendations, PERT timeline & effort estimation, canonical dependency-aware development roadmap, complexity & feasibility analysis, and genuine text-based PDF upload/extraction via `unpdf` on Cloudflare Workers). One-click orchestration (Phase 12) and report export (Phase 13) are planned next.
+> **Status:** Phase 13 complete (Gemini classification, requirements, ambiguity & traceability, scope & deliverables, technology recommendations, PERT timeline & effort estimation, canonical roadmap, complexity & feasibility, PDF upload/extraction, and editable consolidated Project Report with project-specific Mermaid architecture, PDF export, and WhatsApp sharing). Phase 12 (one-click orchestration) was intentionally skipped.
 
 ## Planned Capabilities
 
@@ -97,6 +97,7 @@ Never store secrets in `VITE_*` variables because Vite embeds them in client bun
 | `/workspace/timeline` | Lazy | Best-case/expected/conservative durations, PERT effort breakdown, stage estimates, schedule dependencies, team scenarios, assumptions & confidence |
 | `/workspace/roadmap` | Lazy | Relative Gantt-style timeline, milestones, sequenced tasks, deliverable mapping, parallel work groups, unresolved decisions & cycle validation |
 | `/workspace/project-analysis` | Lazy | Weighted 10-factor complexity, 4-dimension feasibility (plus economic feasibility status), and key feasibility considerations |
+| `/workspace/report` | Lazy | Consolidated 14-section editable Project Report with project-specific architecture diagram, PDF print export, and WhatsApp sharing |
 | `/architecture` | Lazy | Client-side Mermaid.js Architecture Diagram Workspace (render, edit, validate, sanitize, zoom/pan, SVG/PNG export) |
 | `/about` | Lazy | Product overview, engineering principles, and delivery phase status |
 

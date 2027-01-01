@@ -200,7 +200,25 @@ Key design choices:
 - **Source provenance & conflict handling:** Supports Text-only, PDF-only (no manual copy-paste required), and Text + PDF (labeled sections keeping both sources distinguishable and surfacing contradictions explicitly).
 - **Security & privacy:** Validates `%PDF-` magic header, MIME type, `.pdf` extension, configurable `MAX_PDF_BYTES` (`10 MiB`), `MAX_PDF_PAGES` (`100`), `MAX_EXTRACTED_TEXT_CHARS` (`120000`), and `PDF_EXTRACT_TIMEOUT_MS` (`15000`); never logs extracted document text.
 
-## AI Integration Boundary (Phase 12+)
+## Editable Project Report, Architecture Integration, PDF Export & Sharing (Phase 13)
+
+Reuses existing Phase 2 Mermaid infrastructure (`mermaidService.js`, `DiagramRenderer.jsx`, `DiagramEditor.jsx`, `diagramExporter.js`, `diagramValidator.js`) and Phases 3–11 outputs verbatim:
+
+```text
+ClassificationContext (Phases 3–11)
+  -> reportBuilder.js (14 read-only generatedReport sections, zero extra AI calls)
+  -> reportStorage.js (browser-local userOverrides in localStorage, never overwrites originals)
+  -> ProjectReportView (/workspace/report)
+       ├── ReportArchitectureSection (POST /api/generate-architecture + Phase 2 Mermaid editor/export)
+       ├── ProjectReportPrintDocument (dedicated print/PDF layout + landscape SVG diagram page)
+       └── ReportShareModal (official wa.me share URL + Web Share API fallback)
+```
+
+Key design choices:
+- **Zero budget / risk register / Phase 12:** Report excludes removed budget and risk-register sections and keeps Phase 12 intentionally skipped.
+- **No insecure public links:** Because BriefReady has no user authentication or persistent report database yet, report edits live locally in `localStorage` and WhatsApp sharing uses `https://wa.me/?text=...` + Web Share API + PDF attachment guidance rather than unprotected public URLs.
+
+## AI Integration Boundary (Phase 14+)
 
 All future Gemini communication will live behind `backend/src/services/`:
 

@@ -20,3 +20,71 @@
   background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
   background-size: 20px 20px;
 }
+
+/* Phase 13 PDF / Print styling */
+@page {
+  size: A4 portrait;
+  margin: 14mm 12mm;
+}
+
+@page landscape-diagram {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+@media print {
+  header,
+  footer,
+  nav {
+    display: none !important;
+  }
+
+  body,
+  main {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  .print-document {
+    display: block !important;
+    color: #0f172a;
+  }
+
+  .print-page-break {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .print-landscape-page {
+    page: landscape-diagram;
+    break-before: page;
+    break-after: page;
+    page-break-before: always;
+    page-break-after: always;
+  }
+
+  .print-section {
+    break-inside: auto;
+    margin-bottom: 18px;
+  }
+
+  .print-heading {
+    font-size: 15px;
+    font-weight: 600;
+    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 4px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .print-document table {
+    break-inside: auto;
+  }
+
+  .print-document tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

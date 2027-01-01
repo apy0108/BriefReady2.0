@@ -9,6 +9,47 @@ const TIMELINE_TIMEOUT_MS = 65000;
 const ROADMAP_TIMEOUT_MS = 65000;
 const PROJECT_ANALYSIS_TIMEOUT_MS = 75000;
 const DOCUMENT_UPLOAD_TIMEOUT_MS = 30000;
+const ARCHITECTURE_TIMEOUT_MS = 45000;
+
+/**
+ * Generates a project-specific Mermaid.js architecture diagram (`POST /api/generate-architecture`).
+ */
+export function generateArchitecture({
+  projectName = '',
+  projectDescription,
+  classification = null,
+  requirements = null,
+  scopeAnalysis = null,
+  technologyAnalysis = null,
+  roadmapAnalysis = null,
+  signal,
+}) {
+  return apiRequest('/api/generate-architecture', {
+    method: 'POST',
+    timeoutMs: ARCHITECTURE_TIMEOUT_MS,
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      projectName: projectName.trim(),
+      projectDescription: projectDescription.trim(),
+      ...(classification
+        ? {
+            classification: {
+              primaryCategory: classification.primaryCategory,
+              projectType: classification.projectType,
+              platform: classification.platform,
+            },
+          }
+        : {}),
+      ...(requirements ? { requirements } : {}),
+      ...(scopeAnalysis ? { scopeAnalysis } : {}),
+      ...(technologyAnalysis ? { technologyAnalysis } : {}),
+      ...(roadmapAnalysis ? { roadmapAnalysis } : {}),
+    }),
+  });
+}
 
 /**
  * Uploads a PDF document to `POST /api/analyze-document` for genuine page-level text extraction.

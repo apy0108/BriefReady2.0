@@ -19,6 +19,7 @@ import { useClassificationSession } from '../context/ClassificationContext.jsx';
 import { AmbiguityReport } from './AmbiguityReport.jsx';
 import { AnalysisNavigation } from './AnalysisNavigation.jsx';
 import { ClassificationResult } from './ClassificationResult.jsx';
+import { ProjectReportView } from '../../report/components/ProjectReportView.jsx';
 import { RequirementsReport } from './RequirementsReport.jsx';
 import { ProjectAnalysisReport } from './ProjectAnalysisReport.jsx';
 import { RoadmapReport } from './RoadmapReport.jsx';
@@ -52,6 +53,7 @@ export function UnifiedAnalysisWorkspace() {
   } = useClassificationSession();
 
   const activeSection = getSectionByRoute(location.pathname) || ANALYSIS_SECTIONS[0];
+  const isReportView = activeSection.viewMode === 'report';
 
   const completedMap = useMemo(
     () => ({
@@ -341,6 +343,22 @@ export function UnifiedAnalysisWorkspace() {
       </div>
     );
   };
+
+  if (isReportView) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6">
+        <div className="print:hidden">
+          <AnalysisNavigation
+            sections={ANALYSIS_SECTIONS}
+            activeSectionId={activeSection.id}
+            getStatus={getSectionStatus}
+            onSelect={handleSelectSection}
+          />
+        </div>
+        <ProjectReportView />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
