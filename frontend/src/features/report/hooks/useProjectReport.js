@@ -85,6 +85,23 @@ export function useProjectReport() {
     }
   }, [reportKey]);
 
+  // Keep report architecture synced when edited or regenerated in the /architecture workspace.
+  const archSourceRef = useRef(architectureResult?.mermaidSource || '');
+  useEffect(() => {
+    const incoming = architectureResult?.mermaidSource || '';
+    if (incoming && incoming !== archSourceRef.current) {
+      archSourceRef.current = incoming;
+      setDraftOverrides((prev) => {
+        if (!prev.architecture || prev.architecture.mermaidSource === incoming) return prev;
+        const next = { ...prev };
+        delete next.architecture;
+        saveReportOverrides(reportKey, next);
+        setSavedOverrides(next);
+        return next;
+      });
+    }
+  }, [architectureResult?.mermaidSource, reportKey]);
+
   // Warn user before closing/refreshing tab with unsaved report edits.
   useEffect(() => {
     if (!hasUnsavedChanges) return undefined;
@@ -247,24 +264,37 @@ export function useProjectReport() {
       if (!rendered.ok) {
         return { ok: false, message: rendered.error.message };
       }
-      // Valid — persist as report override and update rendered preview.
+      // Valid — sync to both ClassificationContext (Architecture workspace) and report overrides.
       setDiagramRendered({ svg: rendered.svg, width: rendered.width, height: rendered.height });
       setDiagramStatus('ready');
       setDiagramError(null);
+      saveArchitectureResult({
+        ...(architectureResult || {
+          title: 'System Architecture Diagram',
+          summary: '',
+          components: [],
+          notes: [],
+        }),
+        status: 'generated',
+        mermaidSource: validation.normalizedSource,
+        isManuallyEdited: true,
+        updatedAt: new Date().toISOString(),
+      });
       updateSectionDraft('architecture', {
         mermaidSource: validation.normalizedSource,
         status: 'generated',
+        isManuallyEdited: true,
       });
       return { ok: true };
     },
-    [updateSectionDraft]
+    [architectureResult, saveArchitectureResult, updateSectionDraft]
   );
 
   const handleExportSvg = useCallback(() => {
     if (!diagramRendered?.svg) return null;
     return downloadSvgDiagram(diagramRendered.svg, {
       projectName: report.metadata.projectName,
-      diagramType: 'system-architecture',
+      diagramType: 'system',
     });
   }, [diagramRendered, report.metadata.projectName]);
 
@@ -272,7 +302,7 @@ export function useProjectReport() {
     if (!diagramRendered?.svg) return null;
     return downloadPngDiagram(diagramRendered.svg, {
       projectName: report.metadata.projectName,
-      diagramType: 'system-architecture',
+      diagramType: 'system',
     });
   }, [diagramRendered, report.metadata.projectName]);
 

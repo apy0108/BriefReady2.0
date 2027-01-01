@@ -3,7 +3,7 @@ import { Badge } from '../../../components/ui/Badge.jsx';
 import { Button } from '../../../components/ui/Button.jsx';
 import { useProjectReport } from '../hooks/useProjectReport.js';
 import { REPORT_SECTIONS } from '../utils/reportBuilder.js';
-import { ProjectReportPrintDocument } from './ProjectReportPrintDocument.jsx';
+import { ExportReportModal } from './ExportReportModal.jsx';
 import { ReportSectionContent } from './ReportSectionContent.jsx';
 import { ReportShareModal } from './ReportShareModal.jsx';
 
@@ -30,6 +30,7 @@ export function ProjectReportView() {
 
   const [activeSectionId, setActiveSectionId] = useState(REPORT_SECTIONS[0].id);
   const [shareOpen, setShareOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const activeMeta = REPORT_SECTIONS.find((s) => s.id === activeSectionId) || REPORT_SECTIONS[0];
   const activeData = report.sections[activeMeta.id];
@@ -44,16 +45,7 @@ export function ProjectReportView() {
     : '';
 
   const handleExportPdf = () => {
-    const prevTitle = document.title;
-    const safeName = (report.metadata.projectName || 'Project')
-      .replace(/[^a-zA-Z0-9-_ ]+/g, '')
-      .trim()
-      .replace(/\s+/g, '-');
-    document.title = `${safeName || 'BriefReady'}-Planning-Report`;
-    window.print();
-    setTimeout(() => {
-      document.title = prevTitle;
-    }, 500);
+    setExportOpen(true);
   };
 
   return (
@@ -222,9 +214,11 @@ export function ProjectReportView() {
         }}
       />
 
-      <ProjectReportPrintDocument
-        report={report}
-        architectureSvg={architecture.rendered?.svg || ''}
+      <ExportReportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        reportOverride={report}
+        svgOverride={architecture.rendered?.svg || ''}
       />
     </>
   );

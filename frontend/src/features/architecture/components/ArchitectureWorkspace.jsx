@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button.jsx';
 import { Drawer } from '../../../components/ui/Drawer.jsx';
+import {
+  formatAnalysisError,
+  generateArchitecture,
+} from '../../../services/analysisApiBoundary.js';
+import { useClassificationSession } from '../../workspace/context/ClassificationContext.jsx';
 import { ARCHITECTURE_TEST_FIXTURES } from '../constants/testFixtures.js';
 import { useArchitectureDiagram } from '../hooks/useArchitectureDiagram.js';
 import {
@@ -16,14 +21,93 @@ import { DiagramTypeSelector } from './DiagramTypeSelector.jsx';
 
 export function ArchitectureWorkspace() {
   const diagram = useArchitectureDiagram();
+  const {
+    sessionResult,
+    requirementsResult,
+    scopeResult,
+    technologyResult,
+    roadmapResult,
+    architectureResult,
+    saveArchitectureResult,
+  } = useClassificationSession();
+
   const [sourceDrawerOpen, setSourceDrawerOpen] = useState(false);
   const [draftSource, setDraftSource] = useState('');
   const [draftError, setDraftError] = useState(null);
   const [copyLabel, setCopyLabel] = useState('Copy Code');
   const [feedback, setFeedback] = useState(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [genError, setGenError] = useState(null);
 
   const feedbackTimerRef = useRef(null);
   const copyTimerRef = useRef(null);
+  const hydratedSourceRef = useRef('');
+
+  // Sync generated/edited diagram from ClassificationContext into the Phase 2 workspace.
+  useEffect(() => {
+    const incoming = architectureResult?.mermaidSource || '';
+    if (incoming && incoming !== hydratedSourceRef.current) {
+      hydratedSourceRef.current = incoming;
+      if (sessionResult?.projectName && !diagram.projectName) {
+        diagram.setProjectName(sessionResult.projectName);
+      }
+      diagram.handleApplySource(incoming);
+    }
+  }, [architectureResult?.mermaidSource, diagram, sessionResult?.projectName]);
+
+  const handleGenerateFromProject = useCallback(async () => {
+    if (isGenerating || !sessionResult?.projectDescription) return;
+    if (
+      architectureResult?.isManuallyEdited &&
+      !window.confirm('Regenerating will replace your manually edited diagram. Continue?')
+    ) {
+      return;
+    }
+    setIsGenerating(true);
+    setGenError(null);
+    try {
+      const response = await generateArchitecture({
+        projectName: sessionResult.projectName || diagram.projectName || '',
+        projectDescription: sessionResult.projectDescription,
+        classification: sessionResult.classification || null,
+        requirements: requirementsResult?.requirements || null,
+        scopeAnalysis: scopeResult?.scopeAnalysis || null,
+        technologyAnalysis: technologyResult?.technologyAnalysis || null,
+        roadmapAnalysis: roadmapResult?.roadmapAnalysis || null,
+      });
+      const arch = response.data?.architecture;
+      if (arch) {
+        saveArchitectureResult(arch);
+        if (arch.status === 'generated' && arch.mermaidSource) {
+          hydratedSourceRef.current = arch.mermaidSource;
+          diagram.handleSelectType('system');
+          if (sessionResult.projectName) diagram.setProjectName(sessionResult.projectName);
+          await diagram.handleApplySource(arch.mermaidSource);
+          setFeedback({ tone: 'ok', text: 'Architecture diagram generated' });
+        } else {
+          setGenError({
+            message:
+              arch.summary || 'Insufficient project details to generate an architecture diagram.',
+          });
+        }
+      }
+    } catch (err) {
+      const formatted = formatAnalysisError(err);
+      setGenError(formatted);
+    } finally {
+      setIsGenerating(false);
+    }
+  }, [
+    architectureResult?.isManuallyEdited,
+    diagram,
+    isGenerating,
+    requirementsResult?.requirements,
+    roadmapResult?.roadmapAnalysis,
+    saveArchitectureResult,
+    scopeResult?.scopeAnalysis,
+    sessionResult,
+    technologyResult?.technologyAnalysis,
+  ]);
 
   const showFeedback = useCallback((tone, text) => {
     if (feedbackTimerRef.current) {
@@ -76,9 +160,31 @@ export function ArchitectureWorkspace() {
 
     setDraftError(null);
     diagram.handleApplySource(draftSource);
+    hydratedSourceRef.current = draftSource;
+    if (sessionResult?.projectDescription) {
+      saveArchitectureResult({
+        ...(architectureResult || {
+          title: 'System Architecture Diagram',
+          summary: '',
+          components: [],
+          notes: [],
+        }),
+        status: 'generated',
+        mermaidSource: draftSource.trim(),
+        isManuallyEdited: true,
+        updatedAt: new Date().toISOString(),
+      });
+    }
     setSourceDrawerOpen(false);
-    showFeedback('ok', 'Diagram updated');
-  }, [diagram, draftSource, showFeedback]);
+    showFeedback('ok', 'Diagram updated & synced');
+  }, [
+    architectureResult,
+    diagram,
+    draftSource,
+    saveArchitectureResult,
+    sessionResult?.projectDescription,
+    showFeedback,
+  ]);
 
   const handleCopyDraft = useCallback(async () => {
     try {
@@ -163,16 +269,41 @@ export function ArchitectureWorkspace() {
           />
         </div>
 
-        <DiagramToolbar
-          canExport={hasExportableDiagram}
-          isRendering={diagram.status === 'rendering'}
-          feedbackMessage={feedback}
-          onLoadFixture={handleLoadFixture}
-          onDownloadSvg={handleDownloadSvg}
-          onDownloadPng={handleDownloadPng}
-          onOpenSource={handleOpenSource}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {sessionResult?.projectDescription && (
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={isGenerating}
+              onClick={handleGenerateFromProject}
+            >
+              {isGenerating
+                ? 'Generating…'
+                : diagram.source
+                  ? 'Regenerate Diagram'
+                  : 'Generate Architecture Diagram'}
+            </Button>
+          )}
+          <DiagramToolbar
+            canExport={hasExportableDiagram}
+            isRendering={diagram.status === 'rendering' || isGenerating}
+            feedbackMessage={feedback}
+            onLoadFixture={handleLoadFixture}
+            onDownloadSvg={handleDownloadSvg}
+            onDownloadPng={handleDownloadPng}
+            onOpenSource={handleOpenSource}
+          />
+        </div>
       </header>
+
+      {genError && (
+        <div
+          role="alert"
+          className="rounded-md border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800"
+        >
+          {genError.message}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <DiagramTypeSelector

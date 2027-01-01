@@ -15,6 +15,7 @@ import {
   classifyProject,
   estimateTimeline,
   formatAnalysisError,
+  generateArchitecture,
   generateRoadmap,
   recommendTechnology,
 } from '../../../services/analysisApiBoundary.js';
@@ -766,6 +767,30 @@ export function ClassificationProvider({ children }) {
             projectAnalysis: response.data.projectAnalysis,
             projectName,
           });
+          // Trigger project-specific architecture generation automatically (never overwriting manual edits).
+          if (!snap.architectureResult?.isManuallyEdited) {
+            generateArchitecture({
+              projectName,
+              projectDescription,
+              classification: snap.sessionResult?.classification || null,
+              requirements: snap.requirementsResult?.requirements || null,
+              scopeAnalysis: snap.scopeResult?.scopeAnalysis || null,
+              technologyAnalysis: snap.technologyResult?.technologyAnalysis || null,
+              roadmapAnalysis: snap.roadmapResult?.roadmapAnalysis || null,
+              signal: effectiveSignal,
+            })
+              .then((archRes) => {
+                if (
+                  archRes?.data?.architecture &&
+                  !snapshotRef.current.architectureResult?.isManuallyEdited
+                ) {
+                  saveArchitectureResult(archRes.data.architecture);
+                }
+              })
+              .catch(() => {
+                // Non-blocking: user can generate/retry directly in Architecture or Project Report.
+              });
+          }
           return { ok: true };
         }
 
@@ -796,6 +821,7 @@ export function ClassificationProvider({ children }) {
       saveTimelineResult,
       saveRoadmapResult,
       saveProjectAnalysisResult,
+      saveArchitectureResult,
       updateStageState,
     ]
   );

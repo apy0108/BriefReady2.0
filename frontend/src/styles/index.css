@@ -33,9 +33,7 @@
 }
 
 @media print {
-  header,
-  footer,
-  nav {
+  body > :not(.print-document) {
     display: none !important;
   }
 

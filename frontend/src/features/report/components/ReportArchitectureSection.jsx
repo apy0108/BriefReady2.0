@@ -35,7 +35,7 @@ export function ReportArchitectureSection({ sectionData, architecture }) {
     }
     setDraftError(null);
     setDrawerOpen(false);
-    setFeedback('Diagram updated (unsaved report edit).');
+    setFeedback('Diagram updated and synced with Architecture workspace.');
   };
 
   const handleCopy = async () => {
@@ -82,7 +82,15 @@ export function ReportArchitectureSection({ sectionData, architecture }) {
             size="sm"
             variant="primary"
             disabled={architecture.isGenerating}
-            onClick={architecture.generate}
+            onClick={() => {
+              if (
+                sectionData?.isManuallyEdited &&
+                !window.confirm('Regenerating will replace your manually edited diagram. Continue?')
+              ) {
+                return;
+              }
+              architecture.generate();
+            }}
           >
             {architecture.isGenerating
               ? 'Generating…'
@@ -214,7 +222,7 @@ export function ReportArchitectureSection({ sectionData, architecture }) {
         }
       >
         <DiagramEditor
-          diagramType="system-architecture"
+          diagramType="system"
           value={draftSource}
           error={draftError}
           onChange={(val) => {

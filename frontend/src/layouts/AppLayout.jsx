@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { GlobalReportActions } from '../features/report/components/GlobalReportActions.jsx';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', end: true },
@@ -21,6 +22,9 @@ function mobileLinkClass({ isActive }) {
 
 export function AppLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
+  const isWorkspaceRoute =
+    location.pathname.startsWith('/workspace') || location.pathname.startsWith('/architecture');
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
@@ -49,13 +53,21 @@ export function AppLayout() {
             <span>BriefReady</span>
           </Link>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
-            {NAV_ITEMS.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} className={desktopLinkClass}>
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
+          <div className="flex items-center gap-4">
+            <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
+              {NAV_ITEMS.map((item) => (
+                <NavLink key={item.to} to={item.to} end={item.end} className={desktopLinkClass}>
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+
+            {isWorkspaceRoute && (
+              <div className="hidden md:flex md:items-center md:border-l md:border-slate-200 md:pl-4">
+                <GlobalReportActions />
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -99,6 +111,11 @@ export function AppLayout() {
               </li>
             </ul>
           </nav>
+        )}
+        {isWorkspaceRoute && (
+          <div className="flex justify-end border-t border-slate-100 bg-slate-50/90 px-4 py-2 md:hidden print:hidden">
+            <GlobalReportActions />
+          </div>
         )}
       </header>
 
